@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5175",
-    "build": "vite build",
+    "build": "vite build && node ../../scripts/check-no-secrets.mjs dist",
     "preview": "vite preview",
     "typecheck": "tsc -p tsconfig.json"
   },

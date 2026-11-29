@@ -10,6 +10,11 @@ import { warmOcr } from '../lib/ocr';
 import { clearHistory, loadHistory, type HistoryItem } from '../lib/history';
 import { getLang, LANGS, setLang, type Lang } from '../lib/settings';
 import '../lib/kin';
+import { ConnectView } from './family/ConnectView';
+import { AskFamily, Thread, useFamilyName } from './family/AskFamily';
+import { FamilyInbox } from './family/FamilyInbox';
+import { getFamilyLink, type FamilyLink } from '../lib/family';
+import type { FamilyRequest, NewRequest } from '@askkin/shared/family';
 
 /** Keep Gemini Nano loaded while the panel is open: the first call after Chrome starts can take ~20 s cold (Phase 0). */
 let warmSession: unknown = null;
@@ -27,6 +32,29 @@ export function App() {
   const [badge, setBadge] = useState<null | 'triage' | 'steps'>(null);
   const flow = useHelpFlow(lang);
   const st = flow.state;
+  const [view, setView] = useState<'main' | 'connect' | 'ask' | 'inbox' | 'thread'>('main');
+  const [link, setLink] = useState<FamilyLink | null>(null);
+  const [draft, setDraft] = useState<NewRequest | null>(null);
+  const [openReq, setOpenReq] = useState<FamilyRequest | null>(null);
+  const { childName } = useFamilyName(link);
+  const who = childName ?? 'family';
+  useEffect(() => {
+    void getFamilyLink().then(setLink);
+    const onChange = (c: Record<string, chrome.storage.StorageChange>) => { if (c['askkin.family']) void getFamilyLink().then(setLink); };
+    chrome.storage.onChanged.addListener(onChange);
+    return () => chrome.storage.onChanged.removeListener(onChange);
+  }, []);
+  const askFamily = (d: NewRequest) => { setDraft(d); setView(link ? 'ask' : 'connect'); };
+  const goHome = () => { setView('main'); flow.reset(); };
+  const helpDraft = (): NewRequest => ({
+    type: 'help', scenario: st.triage?.data.scenario ?? 'none', risk: st.triage?.data.risk ?? 0,
+    redactedSummary: st.triage?.data.plain_summary ?? 'A screen on the computer', appGuess: st.triage?.data.app_guess ?? '',
+    question: st.question ?? st.triage?.data.suggested_question, stepsTried: st.steps?.items.map((i) => i.instruction) ?? [], language: lang,
+  });
+  const scamDraft = (): NewRequest => ({
+    type: 'scam_card', scenario: st.triage?.data.scenario ?? 'other', risk: st.triage?.data.risk ?? 90,
+    redactedSummary: `Kin Guard spotted a fake alert: ${st.triage?.data.plain_summary ?? ''}`.slice(0, 600), appGuess: st.triage?.data.app_guess ?? '', language: lang,
+  });
 
   useEffect(() => {
     const on = () => setOnline(true), off = () => setOnline(false);
@@ -45,7 +73,7 @@ export function App() {
   useEffect(() => { if (st.stage === 'idle' || st.stage === 'help' || st.stage === 'scam') void loadHistory().then(setHistory); }, [st.stage]);
 
   const deviceReady = status ? status.deviceAi === 'available' : null;
-  const home = st.stage === 'idle';
+  const home = st.stage === 'idle' && view === 'main';
   const badgeSource: Src = badge === 'steps' ? st.steps?.source ?? 'in_cloud' : st.triage?.source ?? 'on_device';
   const badgeSent = badge === 'steps' ? st.steps?.sent ?? null : null;
 
@@ -58,7 +86,7 @@ export function App() {
             <div><h1 className="text-xl font-bold leading-tight">Kin Guard</h1><p className="text-sm text-ink-600">by AskKin</p></div>
           </div>
         ) : (
-          <button onClick={flow.reset} className="-ml-2 flex items-center gap-2 rounded-xl px-2 py-2 font-semibold hover:bg-white"><ArrowLeft aria-hidden className="size-5" /> Home</button>
+          <button onClick={goHome} className="-ml-2 flex items-center gap-2 rounded-xl px-2 py-2 font-semibold hover:bg-white"><ArrowLeft aria-hidden className="size-5" /> Home</button>
         )}
         <label className="flex items-center gap-2 text-sm text-ink-600">
           <span className="sr-only">Language</span>
@@ -83,7 +111,7 @@ export function App() {
                 <StatusRow ok={true} label="Watching for scams" detail="On" />
                 <StatusRow ok={deviceReady} label="Helper on this computer" detail={status ? (deviceReady ? 'Ready' : status.deviceAi === 'no_api' ? 'Basic protection' : 'Getting ready') : 'Checking'} />
                 <StatusRow ok={true} label={online ? 'Online' : 'Offline: Scam Shield still on'} detail={online ? undefined : 'OK'} />
-                <StatusRow ok={false} label="Family" detail="Not connected yet" />
+                <StatusRow ok={Boolean(childName)} label="Family" detail={childName ? `Connected with ${childName}` : link ? 'Waiting for them to join' : 'Not connected yet'} />
               </ul>
             </Card>
             <Card>
@@ -104,16 +132,22 @@ export function App() {
             </Card>
           </>
         )}
-        {['capture', 'ocr', 'triage', 'steps'].includes(st.stage) && <ProgressView stage={st.stage} />}
-        {st.stage === 'scam' && <ScamCard state={st} onDone={flow.reset} onBadge={() => setBadge('triage')} />}
-        {st.stage === 'help' && <StepsView state={st} lang={lang} onBadge={setBadge} onDone={flow.reset} onStuck={() => alert('Family connection arrives in the next build.')} onAsk={flow.askAgain} />}
-        {st.stage === 'consent' && <ConsentView onYes={flow.consentAndAsk} onNo={flow.reset} />}
-        {st.stage === 'error' && <ErrorView message={st.error ?? 'Something went wrong.'} onRetry={flow.start} onHome={flow.reset} />}
+        {view === 'main' && ['capture', 'ocr', 'triage', 'steps'].includes(st.stage) && <ProgressView stage={st.stage} />}
+        {view === 'main' && st.stage === 'scam' && <ScamCard state={st} onDone={goHome} onBadge={() => setBadge('triage')} onTell={() => askFamily(scamDraft())} tellLabel={`Tell ${who}`} />}
+        {view === 'main' && st.stage === 'help' && <StepsView state={st} lang={lang} onBadge={setBadge} onDone={goHome} onStuck={() => askFamily(helpDraft())} onAsk={flow.askAgain} stuckLabel={`Still stuck? Ask ${who}`} />}
+        {view === 'connect' && <ConnectView onDone={() => { void getFamilyLink().then((l) => { setLink(l); setView(draft && l ? 'ask' : 'main'); }); }} />}
+        {view === 'ask' && link && draft && <AskFamily link={link} draft={draft} onBack={goHome} />}
+        {view === 'inbox' && link && <FamilyInbox link={link} who={who} onOpen={(r) => { setOpenReq(r); setView('thread'); }} />}
+        {view === 'thread' && link && openReq && <Thread link={link} rid={openReq.id} title={openReq.question ?? openReq.redactedSummary} who={who} onBack={() => setView('inbox')} />}
+        {view === 'main' && st.stage === 'consent' && <ConsentView onYes={flow.consentAndAsk} onNo={flow.reset} />}
+        {view === 'main' && st.stage === 'error' && <ErrorView message={st.error ?? 'Something went wrong.'} onRetry={flow.start} onHome={flow.reset} />}
       </main>
 
       {home && (
         <footer className="sticky bottom-0 border-t border-line bg-white/90 px-5 py-3 backdrop-blur">
-          <Button variant="secondary" className="w-full"><Users aria-hidden className="size-5" /> Connect with family</Button>
+          {link && childName
+            ? <Button variant="secondary" className="w-full" onClick={() => setView('inbox')}><Users aria-hidden className="size-5" /> Messages with {who}</Button>
+            : <Button variant="secondary" className="w-full" onClick={() => setView('connect')}><Users aria-hidden className="size-5" /> Connect with family</Button>}
         </footer>
       )}
       <WhatWasSent open={badge !== null} onClose={() => setBadge(null)} source={badgeSource} sent={badgeSent} />

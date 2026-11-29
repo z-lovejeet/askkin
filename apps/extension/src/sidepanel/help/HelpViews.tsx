@@ -61,7 +61,7 @@ export function WhatWasSent({ open, onClose, source, sent }: { open: boolean; on
 
 // ---------------- Scam card ----------------
 const isMac = /Mac/i.test(navigator.platform);
-export function ScamCard({ state, onDone, onBadge }: { state: HelpState; onDone: () => void; onBadge: () => void }) {
+export function ScamCard({ state, onDone, onBadge, onTell, tellLabel }: { state: HelpState; onDone: () => void; onBadge: () => void; onTell: () => void; tellLabel: string }) {
   const t = state.triage!.data;
   const [closed, setClosed] = useState(false);
   const [verify, setVerify] = useState<VerifyOutcome | 'loading' | null>(null);
@@ -85,6 +85,7 @@ export function ScamCard({ state, onDone, onBadge }: { state: HelpState; onDone:
         <div className="mt-4 grid gap-2">
           {!closed && <Button variant="danger" onClick={closeTab}>Close this tab for me</Button>}
           <Button variant="secondary" onClick={onDone}>{closed ? 'Back to home' : 'I closed it'}</Button>
+          <Button variant="secondary" onClick={onTell}>{tellLabel}</Button>
           {!closed && state.shot?.pageUrl.startsWith('http') && <Button variant="quiet" onClick={runVerify} disabled={verify === 'loading'}><Search aria-hidden className="size-5" /> Verify this site</Button>}
         </div>
         {verify === 'loading' && <p className="mt-3 rounded-2xl bg-mist p-3" aria-live="polite">Checking just this site's address…</p>}
@@ -127,8 +128,8 @@ function ArrowOverlay({ shot, items, active }: { shot: Shot; items: StepView[]; 
   );
 }
 
-export function StepsView({ state, lang, onBadge, onDone, onStuck, onAsk }: {
-  state: HelpState; lang: Lang; onBadge: (which: 'triage' | 'steps') => void; onDone: () => void; onStuck: () => void; onAsk: (q: string) => void;
+export function StepsView({ state, lang, onBadge, onDone, onStuck, onAsk, stuckLabel }: {
+  state: HelpState; lang: Lang; onBadge: (which: 'triage' | 'steps') => void; onDone: () => void; onStuck: () => void; onAsk: (q: string) => void; stuckLabel: string;
 }) {
   const st = state.steps!;
   const [active, setActive] = useState(0);
@@ -164,7 +165,7 @@ export function StepsView({ state, lang, onBadge, onDone, onStuck, onAsk }: {
           <Button onClick={onDone}><Check aria-hidden className="size-5" /> It worked</Button>
           <Button variant="secondary" onClick={speak}><Volume2 aria-hidden className="size-5" /> Read aloud</Button>
         </div>
-        <Button variant="quiet" className="mt-2 w-full" onClick={onStuck}>Still stuck? Ask family</Button>
+        <Button variant="quiet" className="mt-2 w-full" onClick={onStuck}>{stuckLabel}</Button>
       </Card>
       <Card>
         <form onSubmit={(e) => { e.preventDefault(); if (q.trim()) onAsk(q.trim()); }} className="flex gap-2">

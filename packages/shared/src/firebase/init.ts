@@ -24,7 +24,7 @@ export interface Kin {
 let kin: Kin | null = null;
 let rcCache: RcValues = DEFAULT_RC;
 
-export function initKin(env: FirebaseEnv, opts: { context: 'extension' | 'web'; onRun?: (r: RunResult<unknown>) => void }): Kin {
+export function initKin(env: FirebaseEnv, opts: { context: 'extension' | 'web'; onRun?: (r: RunResult<unknown>) => void; allowDebugToken?: boolean }): Kin {
   if (kin) return kin;
   if (!env.VITE_FB_API_KEY || !env.VITE_FB_PROJECT_ID || !env.VITE_FB_APP_ID) throw new Error('Missing Firebase config: copy .env.example to .env');
   const app = initializeApp({
@@ -34,7 +34,9 @@ export function initKin(env: FirebaseEnv, opts: { context: 'extension' | 'web'; 
 
   // ---- App Check (before any AI call) ----
   const g = globalThis as unknown as { FIREBASE_APPCHECK_DEBUG_TOKEN?: string | boolean };
-  if (env.VITE_APPCHECK_DEBUG_TOKEN) g.FIREBASE_APPCHECK_DEBUG_TOKEN = env.VITE_APPCHECK_DEBUG_TOKEN;
+  // Debug tokens only in extension builds and local dev, never in the hosted web bundle.
+  const allowDebug = opts.allowDebugToken ?? opts.context === 'extension';
+  if (allowDebug && env.VITE_APPCHECK_DEBUG_TOKEN) g.FIREBASE_APPCHECK_DEBUG_TOKEN = env.VITE_APPCHECK_DEBUG_TOKEN;
   const provider = opts.context === 'extension' || !env.VITE_RECAPTCHA_SITE_KEY
     ? new CustomProvider({ getToken: () => Promise.reject(new Error('No attestation provider here; debug token required')) })
     : env.VITE_RECAPTCHA_ENTERPRISE === 'true'

@@ -87,6 +87,7 @@ chrome.runtime.onMessage.addListener((msg: ToBackground, sender, sendResponse) =
       const { 'askkin.history': list = [] } = await chrome.storage.local.get('askkin.history') as { 'askkin.history'?: unknown[] };
       list.unshift({ id: crypto.randomUUID(), at: Date.now(), kind: 'scam', title: msg.kind === 'pause' ? `Paused: ${msg.line}` : `Message flagged: ${msg.line}`, summary: msg.scenario, source: msg.source });
       await chrome.storage.local.set({ 'askkin.history': list.slice(0, 30) });
+      void offscreen({ target: 'offscreen', type: 'family-alert', kind: msg.kind, scenario: msg.scenario, risk: msg.risk, line: msg.line }).catch(() => {});
       return true;
     })());
     default: return false;

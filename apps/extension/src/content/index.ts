@@ -38,9 +38,9 @@ async function main() {
   const leave = () => { if (history.length > 1) history.back(); else void toBackground({ type: 'close-tab' }); };
   let paused = false;
 
-  const pause = (v: { line: string; flags: string[]; source: GuardVerdict['source']; risk?: number; pending?: boolean }) => {
+  const pause = (v: { line: string; flags: string[]; source: GuardVerdict['source']; risk?: number; pending?: boolean; scenario?: string }) => {
     paused = true;
-    void toBackground({ type: 'shield-event', kind: 'pause', scenario: v.line, risk: v.risk ?? 0, line: v.line, source: v.source });
+    if (!v.pending) void toBackground({ type: 'shield-event', kind: 'pause', scenario: v.scenario ?? 'other', risk: v.risk ?? 0, line: v.line, source: v.source });
     return showPause({ ...v, trustedPhone: settings.trustedPhone, trustedName: settings.trustedName, onVerify: () => verifyHere(), onLeave: leave });
   };
 
@@ -54,7 +54,7 @@ async function main() {
     popupDone = true;
     const v = await toBackground<Reply<GuardVerdict>>({ type: 'guard', op: 'page', signals: { ...signals, firstSeenToday: arrival.newDomain, text: text.slice(0, 5000) } });
     if (ok(v) && v.risk >= settings!.pause) {
-      const h = pause({ line: v.line || 'This page is trying to scare you into calling or paying. Close it.', flags: v.red_flags, source: v.source, risk: v.risk });
+      const h = pause({ line: v.line || 'This page is trying to scare you into calling or paying. Close it.', flags: v.red_flags, source: v.source, risk: v.risk, scenario: v.scenario });
       await h.result;
     }
   }
@@ -104,6 +104,7 @@ async function main() {
     if (ok(v)) {
       if (v.risk < settings.pause) { h.close(); paused = false; el.focus(); return; } // T4 decides (SPEC B6 flow 3): low risk, let her continue
       h.update({ line: v.line, flags: v.red_flags, source: v.source, risk: v.risk, pending: false });
+      void toBackground({ type: 'shield-event', kind: 'pause', scenario: v.scenario, risk: v.risk, line: v.line, source: v.source });
     } else {
       h.update({ pending: false, source: 'rules', flags: ['A page you reached this way is asking for sensitive details'] });
     }
@@ -117,7 +118,7 @@ async function main() {
     if (ADAPTERS.some((ad) => ad.matches(location)) && a.closest('[data-kin-message], div.message-in, div.a3s')) void toBackground({ type: 'link-clicked', href: a.href });
     if (!riskyLink(a.href, a.textContent ?? '') || a.dataset.askkinAllowed) return;
     e.preventDefault(); e.stopImmediatePropagation();
-    const h = pause({ line: actionLine({ kinds: ['remote_access_download'], fromMessage: arrival.fromMessage, newDomain: arrival.newDomain }), flags: ['Scammers use "support tools" to take control of your computer and bank account', 'Real companies never ask you to install software from a pop-up or message'], source: 'rules', risk: 90 });
+    const h = pause({ scenario: 'remote_access', line: actionLine({ kinds: ['remote_access_download'], fromMessage: arrival.fromMessage, newDomain: arrival.newDomain }), flags: ['Scammers use "support tools" to take control of your computer and bank account', 'Real companies never ask you to install software from a pop-up or message'], source: 'rules', risk: 90 });
     if ((await h.result) === 'continue') { paused = false; a.dataset.askkinAllowed = '1'; a.click(); }
   }, true);
 

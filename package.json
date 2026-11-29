@@ -13,7 +13,8 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:rules": "firebase emulators:exec --only firestore --project demo-askkin \"vitest run --config vitest.rules.config.ts\"",
-    "deploy:hosting": "pnpm --filter @askkin/web build && firebase deploy --only hosting --project askkin"
+    "deploy:hosting": "pnpm --filter @askkin/web build && firebase deploy --only hosting --project askkin",
+    "test:e2e": "vitest run --config vitest.e2e.config.ts"
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "6.0.0",

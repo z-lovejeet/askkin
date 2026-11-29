@@ -12,7 +12,7 @@ Resume point for any fresh session. Source of truth for scope: `SPEC.md`. Deviat
 | 1 Foundations | **Done** (Sun Nov 29, 22:45 IST). Hosting live: https://askkin.web.app |
 | 2 Help me | **Code complete**, pipeline verified on 3 demo screens (see below); in-extension check by builder pending |
 | 3 Scam Shield | **Code complete**, logic verified (see below); in-extension journey check by builder pending |
-| 4 Family loop | – |
+| 4 Family loop | **Code complete**; round trip measured **~150 ms** each way on real Firestore (`pnpm test:e2e`); UI pairing check by builder pending |
 | 5 Polish (MUST parts only) | – |
 | 7 Ship | – |
 
@@ -26,6 +26,13 @@ Resume point for any fresh session. Source of truth for scope: `SPEC.md`. Deviat
 | 4 | T1 accuracy ≥8/10 scam flagged, ≥8/10 normal clean | **PASS: 10/10 scam flagged, 10/10 normal clean** (normal risk 2–15). Synthetic fixtures; real-world accuracy will be lower |
 | 5 | tesseract.js in extension: words + boxes for 1280 px in < 3 s | **Web: PASS** (init 0.2 s, 0.2–1.6 s per 1280×800 screen, words with bboxes). **Extension offscreen: PASS** (init 45 ms, 168–322 ms per screen, 47 words with boxes) |
 | 6 | Cloud call with googleSearch returns grounded JSON (or prompt-JSON) for T5 | **FAIL for grounding**: every model + `googleSearch` → 429 "check your plan and billing" on the Spark project. **Cloud JSON without grounding PASSES** (`gemini-3.5-flash-lite`, responseSchema, 1.5 s, `in_cloud`). Larger models (3.8-flash, 4-*) time out or 429 on free tier. Ungrounded sources are hallucinated → must not be shown. Decision pending (see DECISIONS D6) |
+
+## Phase 4 (Family loop)
+
+- Shared: `packages/shared/src/family/family.ts` (createFamily, createInvite, joinFamily, sendRequest with assertRedacted, messages, watchers).
+- Extension: Connect (anonymous auth, QR + 6-digit code, live "Connected with Rohan ✓"), Ask family preview → send → live thread, family inbox; Scam Shield pause/badge events relayed by the offscreen host (scenario line only, throttled 10 min).
+- Kin Family PWA (`apps/web/src/family/main.tsx`): Google sign-in, pair (code auto-filled from QR `?code=`), Help / Scam alerts tabs, detail with quick replies, mark resolved, Notification API when backgrounded.
+- `pnpm test:e2e`: two independent clients pair with a real code; parent→child 151–154 ms, child→parent 147–170 ms (PASS < 3 s).
 
 ## Phase 3 (Scam Shield)
 

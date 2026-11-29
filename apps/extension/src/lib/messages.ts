@@ -9,7 +9,8 @@ export type GuardOp =
   | { op: 'verify'; entity: Entity };
 export type GuardReply = GuardVerdict | (GuardVerdict & { badge: string }) | VerifyOutcome;
 
-export type ToOffscreen = { target: 'offscreen'; type: 'status' } | ({ target: 'offscreen'; type: 'guard' } & GuardOp);
+export type ToOffscreen = { target: 'offscreen'; type: 'status' } | ({ target: 'offscreen'; type: 'guard' } & GuardOp)
+  | { target: 'offscreen'; type: 'family-alert'; kind: 'pause' | 'badge'; scenario: string; risk: number; line: string };
 export type OffscreenStatus = {
   deviceAi: string; appCheck: 'ok' | 'error' | 'pending'; thresholds: { pause: number; badge: number; popup: number }; cloudModel: string;
 };

@@ -19,6 +19,7 @@ rules_version = '2';
 //   - memberUids / parentUids / childUids: list<string uid> (required, each <= 10)
 //   - createdAt: timestamp (required, == request.time on create, immutable)
 //   - joinCode: string (optional, 6 digits; set by a child when joining)
+//   - names: map<uid, string<=40> (optional; each member may set only their own display name)
 //
 // Subcollection: families/{fid}/invites   Document ID: {code} (6 digits)
 //   - createdBy: string uid (required), expiresAt: timestamp (required, <= now + 15 min)
@@ -81,8 +82,17 @@ service cloud.firestore {
         (!('trustedPhone' in d) || str(d.trustedPhone, 3, 20));
     }
 
+    function ownNameOnly(before) {
+      // names may only change at the caller's own key, to a short string
+      return !('names' in data()) || (
+        data().names is map && data().names.size() <= 10 &&
+        data().names.diff(before).affectedKeys().hasOnly([request.auth.uid]) &&
+        (!(request.auth.uid in data().names) || str(data().names[request.auth.uid], 1, 40))
+      );
+    }
+
     function isValidFamily(d) {
-      return d.keys().hasOnly(['name', 'createdBy', 'memberUids', 'parentUids', 'childUids', 'createdAt', 'joinCode']) &&
+      return d.keys().hasOnly(['name', 'createdBy', 'memberUids', 'parentUids', 'childUids', 'createdAt', 'joinCode', 'names']) &&
         d.keys().hasAll(['name', 'createdBy', 'memberUids', 'parentUids', 'childUids', 'createdAt']) &&
         str(d.name, 1, 60) && isUid(d.createdBy) &&
         uidList(d.memberUids) && uidList(d.parentUids) && uidList(d.childUids) &&
@@ -153,14 +163,15 @@ service cloud.firestore {
         data().parentUids == [request.auth.uid] &&
         data().childUids == [] &&
         data().createdAt == request.time &&
-        !('joinCode' in data());
+        !('joinCode' in data()) && ownNameOnly({});
 
       // Step 3: a child joins by adding exactly their own uid, proving a live invite code.
       // Or: a parent renames the family (name only).
       allow update: if isAuthenticated() && isValidFamily(data()) && (
         (
           !(request.auth.uid in resource.data.memberUids) &&
-          data().diff(resource.data).affectedKeys().hasOnly(['memberUids', 'childUids', 'joinCode']) &&
+          data().diff(resource.data).affectedKeys().hasOnly(['memberUids', 'childUids', 'joinCode', 'names']) &&
+          ownNameOnly(resource.data.get('names', {})) &&
           data().memberUids == resource.data.memberUids.concat([request.auth.uid]) &&
           data().childUids == resource.data.childUids.concat([request.auth.uid]) &&
           isCode(data().joinCode) &&
@@ -168,7 +179,7 @@ service cloud.firestore {
           get(/databases/$(database)/documents/families/$(fid)/invites/$(data().joinCode)).data.expiresAt > request.time
         ) || (
           request.auth.uid in resource.data.parentUids &&
-          data().diff(resource.data).affectedKeys().hasOnly(['name'])
+          data().diff(resource.data).affectedKeys().hasOnly(['name', 'names']) && ownNameOnly(resource.data.get('names', {}))
         )
       );
       allow delete: if false;

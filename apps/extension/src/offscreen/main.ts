@@ -4,11 +4,15 @@
 import { getToken } from 'firebase/app-check';
 import { initKin } from '@askkin/shared/firebase';
 import { checkAction, checkMessage, checkPage, deviceAiStatus, verifyEntity } from '@askkin/shared';
+import { sendRequest } from '@askkin/shared/family';
+import { currentUser, getFamilyLink } from '../lib/family';
+import { getLang } from '../lib/settings';
 import { env } from '../lib/env';
 import type { OffscreenStatus, ToOffscreen } from '../lib/messages';
 
 const kin = initKin(env, { context: 'extension' });
 let appCheck: OffscreenStatus['appCheck'] = 'pending';
+const lastAlert: Record<string, number> = {};
 getToken(kin.appCheck).then(() => (appCheck = 'ok'), () => (appCheck = 'error'));
 
 // Keep Gemini Nano loaded so the first Scam Shield check isn't a ~20 s cold start (D13).
@@ -23,6 +27,20 @@ async function handle(msg: ToOffscreen): Promise<unknown> {
   if (msg.type === 'status') {
     const rc = await kin.refreshRc();
     return { deviceAi: await deviceAiStatus(true), appCheck, thresholds: { pause: rc.pause_threshold, badge: rc.badge_threshold, popup: rc.popup_prefilter }, cloudModel: rc.cloud_model } satisfies OffscreenStatus;
+  }
+  if (msg.type === 'family-alert') {
+    // Tell the family a scam was paused/flagged: scenario line only, never page or message content.
+    const link = await getFamilyLink();
+    const user = link ? await currentUser(kin.auth) : null;
+    if (!link || !user || user.uid !== link.uid) return { sent: false };
+    const key = `${msg.kind}:${msg.scenario}`;
+    if (Date.now() - (lastAlert[key] ?? 0) < 10 * 60_000) return { sent: false, throttled: true };
+    lastAlert[key] = Date.now();
+    await sendRequest(kin.db, link.fid, link.uid, {
+      type: msg.kind === 'pause' ? 'pause_event' : 'message_flag', scenario: msg.scenario.slice(0, 40) || 'other', risk: msg.risk,
+      redactedSummary: msg.kind === 'pause' ? `Kin Guard paused a likely scam. ${msg.line}` : `A message looked like a scam: ${msg.line}`, appGuess: '', language: await getLang(),
+    });
+    return { sent: true };
   }
   switch (msg.op) {
     case 'page': return checkPage(msg.signals);

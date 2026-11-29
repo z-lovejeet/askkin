@@ -139,6 +139,15 @@ describe('families: child joins', () => {
     await seedFamily();
     await assertFails(join(CHILD, { screenshot: 'data:image/png;base64,AAAA' }));
   });
+  it('child may set only their own name while joining', async () => {
+    await seedFamily();
+    await assertSucceeds(updateDoc(doc(db(CHILD), 'families', FID), { memberUids: arrayUnion(CHILD), childUids: arrayUnion(CHILD), joinCode: CODE, [`names.${CHILD}`]: 'Rohan' }));
+  });
+  it('child cannot set someone else\'s name or a huge name', async () => {
+    await seedFamily();
+    await assertFails(updateDoc(doc(db(CHILD), 'families', FID), { memberUids: arrayUnion(CHILD), childUids: arrayUnion(CHILD), joinCode: CODE, [`names.${PARENT}`]: 'Hacked' }));
+    await assertFails(updateDoc(doc(db(CHILD), 'families', FID), { memberUids: arrayUnion(CHILD), childUids: arrayUnion(CHILD), joinCode: CODE, [`names.${CHILD}`]: 'x'.repeat(41) }));
+  });
   it('parent can rename only', async () => {
     await seedFamily();
     await assertSucceeds(updateDoc(doc(db(PARENT), 'families', FID), { name: 'Family Kulkarni' }));
