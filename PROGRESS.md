@@ -9,8 +9,8 @@ Resume point for any fresh session. Source of truth for scope: `SPEC.md`. Deviat
 | Phase | State |
 |---|---|
 | 0 Kill tests | **Done** – 5/6 pass; grounding blocked on Spark (awaiting builder decision) |
-| 1 Foundations | **In progress** (started Sun Nov 29, 22:15 IST) |
-| 2 Help me | – |
+| 1 Foundations | **Done** (Sun Nov 29, 22:45 IST). Hosting live: https://askkin.web.app |
+| 2 Help me | Next |
 | 3 Scam Shield | – |
 | 4 Family loop | – |
 | 5 Polish (MUST parts only) | – |
@@ -41,8 +41,8 @@ Repo lives on the external SSD: `/Volumes/Seagate/BuildHybridAI/Askkin` (D7). pn
 | `pnpm test` (unit) | 55/55 pass (47 redaction, 8 routing invariants) |
 | `pnpm test:rules` (emulator) | 24/24 pass |
 | `pnpm build` (shared typecheck, extension, web) | green |
-| Firestore DB / Auth providers | waiting on console steps E/F |
-| Hosting + Remote Config deploy | ready; waiting on go-ahead |
+| Firestore DB (asia-south1) / Auth (Anonymous + Google) | created by builder |
+| Deploy: rules, indexes, Remote Config (8 params), Hosting | live; `/`, `/privacy`, `/demo`, `/family/` all 200 |
 
 Commands: `pnpm i` · `pnpm test` · `pnpm test:rules` · `pnpm build` · `pnpm dev:web` · `pnpm --filter @askkin/extension build` then Load unpacked `apps/extension/dist` in the SSD Chrome (`scripts/chrome-askkin.sh`).
 
