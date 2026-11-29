@@ -4,6 +4,7 @@ import { StrictMode, useEffect, useMemo, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { GoogleAuthProvider, onAuthStateChanged, signInWithPopup, signOut, type User } from 'firebase/auth';
 import { doc, getDoc } from 'firebase/firestore';
+import { getToken } from 'firebase/app-check';
 import { ArrowLeft, Bell, BellOff, CheckCircle2, HandHeart, Loader2, LogOut, PauseCircle, Send, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { initKin } from '@askkin/shared/firebase';
 import { joinFamily, sendMessage, setStatus, watchFamily, watchMessages, watchRequests, type FamilyDoc, type FamilyMessage, type FamilyRequest } from '@askkin/shared/family';
@@ -26,7 +27,14 @@ const SCEN: Record<string, string> = {
 };
 const ago = (r: FamilyRequest) => { const t = r.createdAt?.toMillis(); if (!t) return 'just now'; const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? `${m} min ago` : m < 1440 ? `${Math.round(m / 60)} h ago` : new Date(t).toLocaleDateString(); };
 
+function useAppCheck() {
+  const [state, setState] = useState<'checking' | 'ok' | 'off'>('checking');
+  useEffect(() => { getToken(kin.appCheck).then(() => setState('ok'), () => setState('off')); }, []);
+  return state;
+}
+
 function App() {
+  const appCheck = useAppCheck();
   const [user, setUser] = useState<User | null | undefined>(undefined);
   const [fid, setFid] = useState<string | null | undefined>(undefined);
   useEffect(() => onAuthStateChanged(kin.auth, async (u) => {
@@ -46,6 +54,9 @@ function App() {
         {user === undefined || (user && fid === undefined) ? <p className="flex items-center gap-2 p-6 text-ink-600"><Loader2 className="size-5 animate-spin" aria-hidden /> Loading…</p>
           : !user ? <SignIn /> : !fid ? <Pair user={user} onJoined={setFid} /> : <Home user={user} fid={fid} />}
       </main>
+      <footer className="px-4 pb-5 pt-2 text-center text-xs text-ink-600" aria-live="polite">
+        {appCheck === 'ok' ? 'Protected by Firebase App Check ✓' : appCheck === 'checking' ? 'Checking app integrity…' : 'App Check unavailable on this device'} · <a className="underline" href="/privacy">Privacy</a>
+      </footer>
     </div>
   );
 }

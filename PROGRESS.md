@@ -13,7 +13,7 @@ Resume point for any fresh session. Source of truth for scope: `SPEC.md`. Deviat
 | 2 Help me | **Code complete**, pipeline verified on 3 demo screens (see below); in-extension check by builder pending |
 | 3 Scam Shield | **Code complete**, logic verified (see below); in-extension journey check by builder pending |
 | 4 Family loop | **Code complete**; round trip measured **~150 ms** each way on real Firestore (`pnpm test:e2e`); UI pairing check by builder pending |
-| 5 Polish (MUST parts only) | **Code complete**: onboarding (language → Nano download progress → family), Settings (trusted phone → Call button), offline banner; Lighthouse a11y 100 on `/`, `/family/`, `/privacy`, `/demo/inbox` and the onboarding page. reCAPTCHA key for hosted App Check pending from builder |
+| 5 Polish (MUST parts only) | **Code complete**: onboarding (language → Nano download progress → family), Settings (trusted phone → Call button), offline banner; Lighthouse a11y 100 on `/`, `/family/`, `/privacy`, `/demo/inbox` and the onboarding page. Hosted App Check verified: reCAPTCHA Enterprise (Fraud Defense) token issued on askkin.web.app (Kin Family footer shows "Protected by Firebase App Check ✓") |
 | 7 Ship | – |
 
 ## Phase 0 kill tests
