@@ -185,6 +185,7 @@ Everything is shown in the video. To try it yourself:
 
 - Built during the #BuildHybridAI 2026 submission period. No pre-existing code. The Phase 0 kill-test harness lives in [`spikes/phase0`](spikes/phase0), and every deviation from the original brief is logged in [`DECISIONS.md`](DECISIONS.md).
 - Built with an AI coding assistant (**Claude Code**), plus the Firebase Agent Skills.
+- Submission materials: [`docs/DEVPOST.md`](docs/DEVPOST.md) (description) and [`docs/VIDEO.md`](docs/VIDEO.md) (shot list).
 - Libraries: Firebase JS SDK 13.4, React 18, Vite 8, Tailwind CSS 4, zod 4, tesseract.js 7 (bundled locally, no CDN), qrcode, lucide-react, CRXJS, Vitest.
 - All brands in the demo pages and video are fictional (SecureSoft, Northwind Power, TaskStar, QuickFix, ChatApp, Harbor Bank, ShopNest). No real logos.
 
