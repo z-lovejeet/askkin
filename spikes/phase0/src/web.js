@@ -8,3 +8,6 @@ document.getElementById('acc').onclick = async () => log(await runAccuracy('web'
 document.getElementById('cloud').onclick = async () => log(await runCloud('web'));
 Object.assign(window, { runCoreSuite: () => runCoreSuite('web', base), runAccuracy: () => runAccuracy('web', base, r => log(r)), runCloud: () => runCloud('web'), envInfo });
 envInfo().then(log);
+
+import { probe, t5NoGrounding } from './probe.js';
+window.probe = probe; window.t5NoGrounding = t5NoGrounding;
