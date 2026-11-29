@@ -49,7 +49,7 @@ function PauseMoment() {
             <span className="flex h-11 items-center justify-center rounded-xl bg-kin-teal-700 text-[15px] font-semibold text-white">Call Rohan</span>
             <span className="flex h-11 items-center justify-center rounded-xl bg-ink-900 text-[15px] font-semibold text-white">Leave this page</span>
           </div>
-          <div className="mt-3 flex items-center justify-between"><DeviceBadge /><span className="text-xs text-ink-400">Works offline</span></div>
+          <div className="mt-3 flex items-center justify-between"><DeviceBadge /><span className="text-xs text-ink-600">Works offline</span></div>
         </div>
       </div>
     </div>

@@ -22,7 +22,7 @@ export function ProgressView({ stage }: { stage: HelpState['stage'] }) {
       <p className="mt-1 text-ink-600">Everything up to the last step happens on this computer.</p>
       <ol className="mt-4 space-y-3" aria-live="polite">
         {STAGES.map((s, i) => (
-          <li key={s.key} className={`flex items-center gap-3 ${i > idx ? 'text-ink-400' : ''}`}>
+          <li key={s.key} className={`flex items-center gap-3 ${i > idx ? 'text-ink-600' : ''}`}>
             {i < idx ? <Check aria-hidden className="size-5 text-safe-green-700" /> : i === idx ? <Loader2 aria-hidden className="size-5 animate-spin text-kin-teal-700" /> : <span className="size-5 rounded-full border-2 border-line" />}
             <span className="flex-1">{s.label}</span>
             {s.where === 'device' ? <ShieldCheck aria-label="on this device" className="size-4 text-kin-teal-700" /> : <Cloud aria-label="cloud" className="size-4 text-kin-indigo-600" />}

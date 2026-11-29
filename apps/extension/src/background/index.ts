@@ -20,7 +20,10 @@ async function ensureOffscreen() {
 }
 async function offscreen<T>(msg: ToOffscreen): Promise<T> { await ensureOffscreen(); return chrome.runtime.sendMessage(msg) as Promise<T>; }
 
-chrome.runtime.onInstalled.addListener(() => { void ensureOffscreen(); });
+chrome.runtime.onInstalled.addListener((d) => {
+  void ensureOffscreen();
+  if (d.reason === 'install') void chrome.tabs.create({ url: chrome.runtime.getURL('src/onboarding/index.html') });
+});
 chrome.runtime.onStartup.addListener(() => { void ensureOffscreen(); });
 
 // ---------- arrival tracking ----------

@@ -10,7 +10,7 @@ export default defineConfig({
   build: {
     target: 'esnext',
     // The offscreen document (AI host) isn't referenced by the manifest, so add it as an input.
-    rollupOptions: { input: { offscreen: 'src/offscreen/index.html' } },
+    rollupOptions: { input: { offscreen: 'src/offscreen/index.html', onboarding: 'src/onboarding/index.html' } },
   },
   server: { port: 5174, strictPort: true, cors: { origin: [/chrome-extension:\/\//] } },
 });

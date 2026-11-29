@@ -11,6 +11,9 @@ import { clearHistory, loadHistory, type HistoryItem } from '../lib/history';
 import { getLang, LANGS, setLang, type Lang } from '../lib/settings';
 import '../lib/kin';
 import { ConnectView } from './family/ConnectView';
+import { Onboarding, isOnboarded } from './Onboarding';
+import { Settings as SettingsView } from './Settings';
+import { Settings as SettingsIcon, WifiOff } from 'lucide-react';
 import { AskFamily, Thread, useFamilyName } from './family/AskFamily';
 import { FamilyInbox } from './family/FamilyInbox';
 import { getFamilyLink, type FamilyLink } from '../lib/family';
@@ -32,7 +35,9 @@ export function App() {
   const [badge, setBadge] = useState<null | 'triage' | 'steps'>(null);
   const flow = useHelpFlow(lang);
   const st = flow.state;
-  const [view, setView] = useState<'main' | 'connect' | 'ask' | 'inbox' | 'thread'>('main');
+  const [view, setView] = useState<'main' | 'connect' | 'ask' | 'inbox' | 'thread' | 'settings'>('main');
+  const [onboarded, setOnboarded] = useState<boolean | null>(null);
+  useEffect(() => { void isOnboarded().then(setOnboarded); }, []);
   const [link, setLink] = useState<FamilyLink | null>(null);
   const [draft, setDraft] = useState<NewRequest | null>(null);
   const [openReq, setOpenReq] = useState<FamilyRequest | null>(null);
@@ -88,16 +93,17 @@ export function App() {
         ) : (
           <button onClick={goHome} className="-ml-2 flex items-center gap-2 rounded-xl px-2 py-2 font-semibold hover:bg-white"><ArrowLeft aria-hidden className="size-5" /> Home</button>
         )}
-        <label className="flex items-center gap-2 text-sm text-ink-600">
-          <span className="sr-only">Language</span>
-          <select value={lang} onChange={(e) => { const l = e.target.value as Lang; setLangState(l); void setLang(l); }} className="min-h-10 rounded-xl border border-line bg-white px-2 text-base text-ink-900">
-            {(Object.keys(LANGS) as Lang[]).map((l) => <option key={l} value={l}>{LANGS[l].label}</option>)}
-          </select>
-        </label>
+        <div className="flex items-center gap-1">
+          <span className="rounded-xl bg-white px-2.5 py-1 text-sm font-medium text-ink-600" title="Language">{LANGS[lang].label}</span>
+          {view !== 'settings' && <button onClick={() => setView('settings')} className="rounded-xl p-2.5 text-ink-600 hover:bg-white" aria-label="Settings"><SettingsIcon className="size-6" /></button>}
+        </div>
       </header>
 
       <main className="flex-1 space-y-4 px-5 pb-6">
-        {home && (
+        {!online && <p role="status" className="flex items-center gap-2 rounded-2xl bg-ink-900 px-4 py-3 text-white"><WifiOff aria-hidden className="size-5 shrink-0" /> Offline: Scam Shield is still on. Step-by-step help and family messages need the internet.</p>}
+        {onboarded === false && <Onboarding onDone={() => setOnboarded(true)} />}
+        {view === 'settings' && <SettingsView lang={lang} onLang={(l) => { setLangState(l); void setLang(l); }} onBack={goHome} />}
+        {onboarded !== false && home && (
           <>
             <Card className="bg-gradient-to-b from-white to-kin-teal-50">
               <p className="text-[22px] font-semibold leading-snug">Stuck on something?</p>
@@ -143,7 +149,7 @@ export function App() {
         {view === 'main' && st.stage === 'error' && <ErrorView message={st.error ?? 'Something went wrong.'} onRetry={flow.start} onHome={flow.reset} />}
       </main>
 
-      {home && (
+      {onboarded !== false && home && (
         <footer className="sticky bottom-0 border-t border-line bg-white/90 px-5 py-3 backdrop-blur">
           {link && childName
             ? <Button variant="secondary" className="w-full" onClick={() => setView('inbox')}><Users aria-hidden className="size-5" /> Messages with {who}</Button>
