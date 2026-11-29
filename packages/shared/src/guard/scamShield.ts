@@ -2,6 +2,9 @@
 // Private checks (T2/T3/T4) run ONLY on device; when Nano is unavailable they fall back to the
 // deterministic rules and say so ("Basic protection"). Verify (T6) sends one entity to the cloud.
 import { DeviceAiUnavailable, runTask, type RunResult } from '../ai/run';
+
+/** On-device problems (not ready, or a cold model timing out) fall back to rules instead of failing. */
+const deviceTrouble = (e: unknown) => e instanceof DeviceAiUnavailable || ['TimeoutError', 'AbortError'].includes((e as Error)?.name) || /timed out|aborted/i.test(String((e as Error)?.message));
 import { T6_VERIFY } from '../ai/prompts';
 import type { Scenario } from '../ai/schemas';
 import type { Playbook } from '../config/defaults';
@@ -19,9 +22,10 @@ export async function checkPage(signals: PopupSignals): Promise<GuardVerdict> {
   try {
     const r = await runTask('page_scam_check',
       `Page text (excerpt):\n"""${clip(signals.text, 3500)}"""\nSignals: ${reasons.join('; ') || 'none'}.\nRate the scam risk of this page.`);
-    return { risk: r.data.risk, scenario: r.data.scenario, red_flags: r.data.red_flags, line: r.data.instruction, source: r.source, ms: r.ms };
+    // Plain, fixed wording on the Pause card; the model's flags explain why (Nano's free text can ramble).
+    return { risk: r.data.risk, scenario: r.data.scenario, red_flags: r.data.red_flags, line: 'This page is trying to scare you into calling or paying. Close it. You did nothing wrong.', source: r.source, ms: r.ms };
   } catch (e) {
-    if (!(e instanceof DeviceAiUnavailable)) throw e;
+    if (!deviceTrouble(e)) throw e;
     const b = basicTriage(signals.text);
     const risk = Math.max(b.risk, popupScore(signals).score);
     return { risk, scenario: b.scenario === 'none' ? 'tech_support_popup' : b.scenario, red_flags: [...reasons, ...b.red_flags].slice(0, 3), line: 'Close this tab. Do not call any number on it.', source: 'rules', ms: Math.round(performance.now() - t0) };
@@ -34,7 +38,7 @@ export async function checkMessage(m: { text: string; sender: string; channel: s
     const r = await runTask('message_check', `Channel: ${m.channel}\nSender display name: ${clip(m.sender, 60)}\nMessage:\n"""${clip(m.text, 1500)}"""`);
     return { risk: r.data.risk, scenario: r.data.scenario, red_flags: r.data.red_flags, line: r.data.badge_text, badge: r.data.badge_text, source: r.source, ms: r.ms };
   } catch (e) {
-    if (!(e instanceof DeviceAiUnavailable)) throw e;
+    if (!deviceTrouble(e)) throw e;
     const b = basicTriage(m.text);
     return { risk: b.risk, scenario: b.scenario, red_flags: b.red_flags, line: 'Possible scam: check before you reply', badge: 'Possible scam: check before you reply', source: 'rules', ms: Math.round(performance.now() - t0) };
   }
@@ -46,10 +50,12 @@ export async function checkAction(a: ActionInput): Promise<GuardVerdict> {
   const flags = domainRedFlags(a.domain);
   try {
     const r = await runTask('action_guard',
-      `The user is about to enter: ${a.kinds.join(', ')}.\nForm labels: ${a.labels.map((l) => clip(l, 40)).join(' | ')}\nArrival: came from a chat or email link: ${a.fromMessage ? 'yes' : 'no'}; first visit to this site: ${a.newDomain ? 'yes' : 'no'}.\nSite name: ${a.domain}${flags.length ? ` (${flags.join('; ')})` : ''}\nPage text (excerpt):\n"""${clip(a.excerpt, 2500)}"""`);
-    return { risk: r.data.risk, scenario: r.data.scenario, red_flags: [r.data.why, ...flags].filter(Boolean).slice(0, 3), line: actionLine(a), source: r.source, ms: r.ms };
+      `The user is about to enter: ${a.kinds.join(', ')}.\nForm labels: ${a.labels.map((l) => clip(l, 40)).join(' | ')}\nArrival: came from a chat or email link: ${a.fromMessage ? 'yes' : 'no'}; first visit to this site: ${a.newDomain ? 'yes' : 'no'} (a first visit alone is normal for shopping; only score high if the page itself shows scam signs).\nSite name: ${a.domain}${flags.length ? ` (${flags.join('; ')})` : ''}\nPage text (excerpt):\n"""${clip(a.excerpt, 2500)}"""`);
+    // A first visit with no message behind it needs clearer evidence: discount by 15 (D15).
+    const risk = a.fromMessage ? r.data.risk : Math.max(0, r.data.risk - 15);
+    return { risk, scenario: r.data.scenario, red_flags: [r.data.why, ...flags].filter(Boolean).slice(0, 3), line: actionLine(a), source: r.source, ms: r.ms };
   } catch (e) {
-    if (!(e instanceof DeviceAiUnavailable)) throw e;
+    if (!deviceTrouble(e)) throw e;
     const b = basicTriage(a.excerpt);
     // Rules: sensitive input + arrival from a message is already the trigger; add page evidence.
     const risk = Math.min(100, 50 + (a.fromMessage ? 20 : 0) + (b.scam ? 20 : 0) + flags.length * 5);

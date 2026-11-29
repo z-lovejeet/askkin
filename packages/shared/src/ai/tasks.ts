@@ -51,19 +51,19 @@ export const TASKS = {
     id: 'page_scam_check', code: 'T2', mode: InferenceMode.ONLY_ON_DEVICE,
     input: 'Page text excerpt (≤1,200 tokens) + deterministic prefilter signals', output: PageRisk, leaves: 'never',
     why: 'Runs on every suspicious page load and must work offline and instantly; page text may be personal.',
-    onDevice: { image: false, initialPrompts: T2_T4_INITIAL_PROMPTS, timeoutMs: 20_000 },
+    onDevice: { image: false, initialPrompts: T2_T4_INITIAL_PROMPTS, timeoutMs: 30_000 },
   }),
   message_check: spec({
     id: 'message_check', code: 'T3', mode: InferenceMode.ONLY_ON_DEVICE,
     input: 'One incoming message + sender display name + channel', output: MessageRisk, leaves: 'never',
     why: "Private chats and emails never leave the parent's laptop. Only prefiltered candidates reach the model.",
-    onDevice: { image: false, initialPrompts: T3_INITIAL_PROMPTS, timeoutMs: 15_000 },
+    onDevice: { image: false, initialPrompts: T3_INITIAL_PROMPTS, timeoutMs: 30_000 },
   }),
   action_guard: spec({
     id: 'action_guard', code: 'T4', mode: InferenceMode.ONLY_ON_DEVICE,
     input: 'Form field labels + page excerpt + arrival context (came from a message? new domain?)', output: ActionRisk, leaves: 'never',
     why: 'Decides the Pause card at the moment of payment/OTP entry: must be private, offline and fast.',
-    onDevice: { image: false, initialPrompts: T2_T4_INITIAL_PROMPTS, timeoutMs: 15_000 },
+    onDevice: { image: false, initialPrompts: T2_T4_INITIAL_PROMPTS, timeoutMs: 30_000 },
   }),
   guided_steps: spec({
     id: 'guided_steps', code: 'T5', mode: InferenceMode.ONLY_IN_CLOUD, grounding: true,

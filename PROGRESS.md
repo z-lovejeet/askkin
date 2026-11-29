@@ -11,7 +11,7 @@ Resume point for any fresh session. Source of truth for scope: `SPEC.md`. Deviat
 | 0 Kill tests | **Done** – 5/6 pass; grounding blocked on Spark (awaiting builder decision) |
 | 1 Foundations | **Done** (Sun Nov 29, 22:45 IST). Hosting live: https://askkin.web.app |
 | 2 Help me | **Code complete**, pipeline verified on 3 demo screens (see below); in-extension check by builder pending |
-| 3 Scam Shield | – |
+| 3 Scam Shield | **Code complete**, logic verified (see below); in-extension journey check by builder pending |
 | 4 Family loop | – |
 | 5 Polish (MUST parts only) | – |
 | 7 Ship | – |
@@ -26,6 +26,14 @@ Resume point for any fresh session. Source of truth for scope: `SPEC.md`. Deviat
 | 4 | T1 accuracy ≥8/10 scam flagged, ≥8/10 normal clean | **PASS: 10/10 scam flagged, 10/10 normal clean** (normal risk 2–15). Synthetic fixtures; real-world accuracy will be lower |
 | 5 | tesseract.js in extension: words + boxes for 1280 px in < 3 s | **Web: PASS** (init 0.2 s, 0.2–1.6 s per 1280×800 screen, words with bboxes). **Extension offscreen: PASS** (init 45 ms, 168–322 ms per screen, 47 words with boxes) |
 | 6 | Cloud call with googleSearch returns grounded JSON (or prompt-JSON) for T5 | **FAIL for grounding**: every model + `googleSearch` → 429 "check your plan and billing" on the Spark project. **Cloud JSON without grounding PASSES** (`gemini-3.5-flash-lite`, responseSchema, 1.5 s, `in_cloud`). Larger models (3.8-flash, 4-*) time out or 429 on free tier. Ungrounded sources are hallucinated → must not be shown. Decision pending (see DECISIONS D6) |
+
+## Phase 3 (Scam Shield)
+
+- Content scripts: `apps/extension/src/content/index.ts` (pop-up guard, moment-of-action guard, risky downloads, message radar), `main-world.ts` (takeover signals), `overlay/pause.ts` (Pause card), `overlay/badge.ts`, `adapters/` (Kin Demo Inbox reference; WhatsApp Web + Gmail best effort). Firebase-free per-page bundle (~26 KB) via `@askkin/shared/content`.
+- Background tracks arrival (opener tab, clicked message links, hashed first-visit domains) and routes guard ops to the offscreen host; `packages/shared/src/guard/scamShield.ts` runs T2/T3/T4/T6 with rules fallback (also on cold-start timeouts).
+- Verify: allowlist-only "official", lookalike-domain flags, one entity to the cloud (`guard/verify.ts`, 8 tests).
+- Logic check (`runShield()` in `spikes/phase0/pipeline.html`): 4/4 scam messages badged, 0 false; virus page 95; KYC-from-message 95; normal first-visit checkout 50 (< 70); Verify scam domain → suspicious (cloud); cybercrime.gov.in → official (allowlist).
+- Site service worker caches demo pages so the inbox → KYC journey works offline after one online visit.
 
 ## Phase 2 (Help me)
 

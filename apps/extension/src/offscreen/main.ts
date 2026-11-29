@@ -11,6 +11,14 @@ const kin = initKin(env, { context: 'extension' });
 let appCheck: OffscreenStatus['appCheck'] = 'pending';
 getToken(kin.appCheck).then(() => (appCheck = 'ok'), () => (appCheck = 'error'));
 
+// Keep Gemini Nano loaded so the first Scam Shield check isn't a ~20 s cold start (D13).
+let warm: unknown = null;
+(async () => {
+  const LM = (globalThis as unknown as { LanguageModel?: { create(o: unknown): Promise<unknown> } }).LanguageModel;
+  if (LM && (await deviceAiStatus(false)) === 'available') warm = await LM.create({ expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] }).catch(() => null);
+})();
+void warm;
+
 async function handle(msg: ToOffscreen): Promise<unknown> {
   if (msg.type === 'status') {
     const rc = await kin.refreshRc();

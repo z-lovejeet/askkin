@@ -97,6 +97,7 @@ function serialized<T>(b: Built, fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
+let groundingBlockedUntil = 0;
 const isQuotaError = (e: unknown) => /\b(429|403)\b|quota|RESOURCE_EXHAUSTED|billing/i.test(String((e as Error)?.message ?? e));
 
 function parseJson(text: string): unknown {
@@ -171,14 +172,22 @@ export async function runTask<Id extends TaskId>(
     throw new TaskOutputError(`${task.code}: invalid output after retry (${String((lastErr as Error)?.message ?? lastErr).slice(0, 120)})`);
   };
 
+  const ungrounded = async () => {
+    try { return await attempt(false); } catch (e) {
+      if (!isQuotaError(e)) throw e;
+      await new Promise((r) => setTimeout(r, 1500)); // free-tier rate limit: one gentle retry
+      return attempt(false);
+    }
+  };
   let result: RunResult<Out>;
-  if (task.grounding && rc.features.grounding && mode === InferenceMode.ONLY_IN_CLOUD) {
+  if (task.grounding && rc.features.grounding && mode === InferenceMode.ONLY_IN_CLOUD && Date.now() > groundingBlockedUntil) {
     try { result = await attempt(true); } catch (e) {
       if (!isQuotaError(e)) throw e;
-      result = await attempt(false); // Spark plan: grounding has no quota → same task, no tools (D6)
+      groundingBlockedUntil = Date.now() + 10 * 60_000; // Spark plan: grounding has no quota (D6); don't retry it for 10 min
+      result = await ungrounded();
     }
   } else {
-    result = await attempt(false);
+    result = await ungrounded();
   }
   runtime().onRun?.(result as RunResult<unknown>);
   return result;
