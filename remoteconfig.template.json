@@ -1,0 +1,60 @@
+{
+  "parameters": {
+    "cloud_model": {
+      "defaultValue": {
+        "value": "gemini-3.5-flash-lite"
+      },
+      "valueType": "STRING",
+      "description": "Cloud Gemini model for T5–T9 (hybrid inCloudParams.model)"
+    },
+    "prompt_version": {
+      "defaultValue": {
+        "value": "v1"
+      },
+      "valueType": "STRING",
+      "description": "Prompt set version (packages/shared/src/ai/prompts)"
+    },
+    "pause_threshold": {
+      "defaultValue": {
+        "value": "70"
+      },
+      "valueType": "NUMBER",
+      "description": "Risk (0–100) at or above which the full-page Pause card appears"
+    },
+    "badge_threshold": {
+      "defaultValue": {
+        "value": "55"
+      },
+      "valueType": "NUMBER",
+      "description": "Risk at or above which a message gets a warning badge"
+    },
+    "popup_prefilter": {
+      "defaultValue": {
+        "value": "40"
+      },
+      "valueType": "NUMBER",
+      "description": "Deterministic pop-up signal score that triggers on-device T2"
+    },
+    "scam_playbook_json": {
+      "defaultValue": {
+        "value": "{\"scenarios\":{\"tech_support_popup\":{\"label\":\"Fake virus warning\",\"examples\":[\"Your computer is infected\",\"Call support now\"]},\"digital_arrest\":{\"label\":\"Fake police / \\\"digital arrest\\\"\",\"examples\":[\"Stay on video call\",\"Do not tell family\"]},\"kyc_update\":{\"label\":\"Fake KYC / disconnection\",\"examples\":[\"Electricity will be cut tonight\",\"Update KYC\"]},\"job_fee\":{\"label\":\"Job that asks for a fee\",\"examples\":[\"Registration fee\",\"Work from home\"]},\"parcel_customs\":{\"label\":\"Parcel / customs fee\",\"examples\":[\"Parcel held at customs\"]},\"refund_overpayment\":{\"label\":\"Refund / overpayment trick\",\"examples\":[\"We refunded too much\"]},\"investment\":{\"label\":\"Investment group\",\"examples\":[\"30% daily profit\"]},\"lottery_prize\":{\"label\":\"Lottery / prize\",\"examples\":[\"You have won\"]},\"family_emergency\":{\"label\":\"Family emergency request\",\"examples\":[\"I am in trouble, send money\"]},\"remote_access\":{\"label\":\"Remote-access app request\",\"examples\":[\"Download support tool\",\"Share the access code\"]}},\"report_portals\":{\"IN\":{\"name\":\"National Cyber Crime Reporting Portal\",\"url\":\"https://cybercrime.gov.in\",\"helpline\":\"1930\"},\"US\":{\"name\":\"FTC ReportFraud\",\"url\":\"https://reportfraud.ftc.gov\"},\"UK\":{\"name\":\"Action Fraud\",\"url\":\"https://www.actionfraud.police.uk\"}},\"help_sources\":{\"scam\":[{\"title\":\"National Cyber Crime Reporting Portal (India)\",\"url\":\"https://cybercrime.gov.in\"},{\"title\":\"FTC: How to spot, avoid and report tech support scams\",\"url\":\"https://consumer.ftc.gov/articles/how-spot-avoid-and-report-tech-support-scams\"}],\"chrome\":[{\"title\":\"Google Chrome Help\",\"url\":\"https://support.google.com/chrome\"}],\"gmail\":[{\"title\":\"Gmail Help: attach files\",\"url\":\"https://support.google.com/mail/answer/6584\"}],\"printer\":[{\"title\":\"Google Chrome Help: print from Chrome\",\"url\":\"https://support.google.com/chrome/answer/1069693\"}],\"general\":[{\"title\":\"Google Chrome Help\",\"url\":\"https://support.google.com/chrome\"}]},\"official_allowlist\":{\"domains\":{\"cybercrime.gov.in\":\"National Cyber Crime Reporting Portal (Govt. of India)\",\"ftc.gov\":\"US Federal Trade Commission\",\"actionfraud.police.uk\":\"Action Fraud (UK police)\",\"google.com\":\"Google\"},\"phones\":{\"1930\":\"India national cyber-fraud helpline\"}}}"
+      },
+      "valueType": "JSON",
+      "description": "Scenarios, report portals, curated official help sources and the Verify allowlist"
+    },
+    "supported_ondevice_languages": {
+      "defaultValue": {
+        "value": "[\"en\",\"es\",\"ja\",\"de\",\"fr\"]"
+      },
+      "valueType": "JSON",
+      "description": "Languages Gemini Nano handles on-device; others route to cloud (T7)"
+    },
+    "features_json": {
+      "defaultValue": {
+        "value": "{\"digest\":false,\"telegram\":false,\"ios\":false,\"grounding\":true}"
+      },
+      "valueType": "JSON",
+      "description": "Feature flags (grounding, digest, telegram, ios)"
+    }
+  }
+}

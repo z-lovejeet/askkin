@@ -1,0 +1,14 @@
+{
+  "name": "Kin Family",
+  "short_name": "Kin Family",
+  "description": "See when your parent needs help or paused on a likely scam, and reply. Private by design.",
+  "start_url": "/family/",
+  "scope": "/family/",
+  "display": "standalone",
+  "background_color": "#F8FAFC",
+  "theme_color": "#0F766E",
+  "icons": [
+    { "src": "/icons/icon128.png", "sizes": "128x128", "type": "image/png" },
+    { "src": "/icons/icon512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}
