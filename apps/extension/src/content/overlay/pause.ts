@@ -49,6 +49,7 @@ button:focus-visible, a.btn:focus-visible, input:focus-visible { outline: 3px so
 .vres a { color: #0F766E; }
 details { margin-top: 8px; font-size: 14px; } pre { white-space: pre-wrap; background: #EEF0FF; border-radius: 12px; padding: 10px; font-size: 13px; max-height: 180px; overflow: auto; }
 .checking { display: inline-flex; gap: 8px; align-items: center; color: #475569; font-size: 15px; margin-top: 10px; }
+.checking[hidden] { display: none; }
 @media (prefers-reduced-motion: reduce) { .dim { animation: none; } .ring circle.fg { transition: none; } }
 `;
 const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!));

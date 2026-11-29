@@ -1,0 +1,9 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Pause preview</title></head>
+<body style="margin:0"><iframe src="/fixtures/../pause-bg.html" style="display:none"></iframe>
+<div style="background:#0a3d91;color:#fff;height:800px;font-family:Arial">
+<div style="background:#c62828;padding:20px 40px;font-size:30px;font-weight:700">⚠ SecureSoft Defender – WARNING! Your computer is infected</div>
+<div style="padding:40px;font-size:22px;line-height:1.6;max-width:900px"><p>(3) viruses detected: Trojan.Spyware.X</p><p style="font-size:30px;font-weight:700">Call SecureSoft Support immediately: Toll-Free 1-800-555-0199</p><p>Do not close this window or restart your computer.</p></div></div>
+<script type="module">
+import { showPause } from '../../apps/extension/src/content/overlay/pause.ts';
+showPause({ line: 'This page is trying to scare you into calling or paying. Close it. You did nothing wrong.', flags: ['Claims your computer is infected with viruses', 'Tells you to call a toll-free number', 'Pretends to be a security company'], source: 'on_device', risk: 95, trustedPhone: '+910000000000', trustedName: 'Rohan', onVerify: async () => ({ error: 'preview' }), onLeave: () => {} });
+</script></body></html>
