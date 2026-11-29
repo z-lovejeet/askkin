@@ -1,0 +1,146 @@
+// Scam Shield content script (all sites). Deterministic prefilters decide WHEN to ask the on-device
+// model; nothing here leaves the device except Verify's single entity (via the background → T6).
+//  • Pop-up guard: takeover signals + scary text → T2 → Pause card            (SPEC B6 flow 2)
+//  • Moment of action: sensitive field AND (from a message OR new domain) → T4 → Pause card (flow 3)
+//  • Message radar: adapters → prefilter → T3 → badge                          (flow 4)
+import {
+  actionLine, messageNeedsCheck, popupScore, riskyLink, sensitiveField, shouldCheckAction, toEntity,
+  type GuardVerdict, type SensitiveKind, type VerifyOutcome,
+} from '@askkin/shared/content';
+import { toBackground, type Arrival, type ShieldSettings } from '../lib/messages';
+import { showPause } from './overlay/pause';
+import { addBadge } from './overlay/badge';
+import { ADAPTERS } from './adapters';
+
+if (!(window as unknown as { __askkinGuard?: boolean }).__askkinGuard && window.top === window) {
+  (window as unknown as { __askkinGuard?: boolean }).__askkinGuard = true;
+  void main();
+}
+
+type Reply<T> = T | { error: string };
+const ok = <T>(r: Reply<T> | undefined): r is T => !!r && !(r as { error?: string }).error;
+
+async function main() {
+  const settings = await toBackground<ShieldSettings>({ type: 'settings' }).catch(() => null);
+  if (!settings?.enabled) return;
+  const signals = { fullscreen: false, beforeUnload: false, manyAlerts: false, audioAutoplay: false };
+  addEventListener('message', (e) => {
+    if (e.source !== window || e.data?.__askkin !== 'signal') return;
+    if (e.data.signal === 'fullscreen') signals.fullscreen = true;
+    if (e.data.signal === 'beforeunload') signals.beforeUnload = true;
+    if (e.data.signal === 'alerts') signals.manyAlerts = true;
+    if (e.data.signal === 'audio') signals.audioAutoplay = true;
+  });
+  document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) { signals.fullscreen = true; void popupCheck(); } });
+
+  const arrival = await toBackground<Arrival>({ type: 'arrival', url: location.href, referrer: document.referrer }).catch(() => ({ fromMessage: false, newDomain: false }));
+  const verifyHere = (target = location.href) => toBackground<Reply<VerifyOutcome>>({ type: 'guard', op: 'verify', entity: toEntity(target) });
+  const leave = () => { if (history.length > 1) history.back(); else void toBackground({ type: 'close-tab' }); };
+  let paused = false;
+
+  const pause = (v: { line: string; flags: string[]; source: GuardVerdict['source']; risk?: number; pending?: boolean }) => {
+    paused = true;
+    void toBackground({ type: 'shield-event', kind: 'pause', scenario: v.line, risk: v.risk ?? 0, line: v.line, source: v.source });
+    return showPause({ ...v, trustedPhone: settings.trustedPhone, trustedName: settings.trustedName, onVerify: () => verifyHere(), onLeave: leave });
+  };
+
+  // ---------------- 1. Pop-up guard ----------------
+  let popupDone = false;
+  async function popupCheck() {
+    if (popupDone || paused) return;
+    const text = document.body?.innerText ?? '';
+    const { score } = popupScore({ ...signals, firstSeenToday: arrival.newDomain, text });
+    if (score < settings!.popup) return;
+    popupDone = true;
+    const v = await toBackground<Reply<GuardVerdict>>({ type: 'guard', op: 'page', signals: { ...signals, firstSeenToday: arrival.newDomain, text: text.slice(0, 5000) } });
+    if (ok(v) && v.risk >= settings!.pause) {
+      const h = pause({ line: v.line || 'This page is trying to scare you into calling or paying. Close it.', flags: v.red_flags, source: v.source, risk: v.risk });
+      await h.result;
+    }
+  }
+  setTimeout(() => void popupCheck(), 1200);
+  setTimeout(() => void popupCheck(), 4000);
+
+  // ---------------- 2. Moment-of-action guard ----------------
+  const labelFor = (el: HTMLInputElement) =>
+    (el.labels?.[0]?.textContent ?? el.getAttribute('aria-label') ?? el.placeholder ?? '').replace(/\s+/g, ' ').trim();
+  const kindOf = (el: HTMLInputElement): SensitiveKind | null =>
+    sensitiveField({ name: el.name, id: el.id, autocomplete: el.autocomplete, placeholder: el.placeholder, label: labelFor(el), inputmode: el.inputMode, maxLength: el.maxLength > 0 ? el.maxLength : undefined });
+  const scanFields = () => Array.from(document.querySelectorAll<HTMLInputElement>('input:not([type=hidden]):not([type=checkbox]):not([type=radio])'))
+    .map((el) => ({ el, kind: kindOf(el) })).filter((x): x is { el: HTMLInputElement; kind: SensitiveKind } => x.kind !== null);
+
+  let actionVerdict: Promise<Reply<GuardVerdict>> | null = null;
+  let actionHandled = false;
+  const startActionCheck = (kinds: SensitiveKind[], labels: string[]) => {
+    actionVerdict ??= toBackground<Reply<GuardVerdict>>({
+      type: 'guard', op: 'action',
+      input: { kinds, labels, excerpt: (document.body?.innerText ?? '').slice(0, 4000), fromMessage: arrival.fromMessage, newDomain: arrival.newDomain, domain: location.hostname },
+    });
+    return actionVerdict;
+  };
+  // Pre-run T4 as soon as a qualifying form appears, so the verdict is usually ready by the time she focuses a field.
+  const maybePrecheck = () => {
+    const f = scanFields();
+    if (f.length && shouldCheckAction({ sensitive: true, fromMessage: arrival.fromMessage, newDomain: arrival.newDomain })) {
+      void startActionCheck([...new Set(f.map((x) => x.kind))], f.map((x) => labelFor(x.el)));
+    }
+  };
+  maybePrecheck();
+  new MutationObserver(() => { if (!actionVerdict) maybePrecheck(); }).observe(document.documentElement, { childList: true, subtree: true });
+
+  document.addEventListener('focusin', async (e) => {
+    const el = e.target;
+    if (!(el instanceof HTMLInputElement) || actionHandled || paused) return;
+    const kind = kindOf(el);
+    if (!kind || !shouldCheckAction({ sensitive: true, fromMessage: arrival.fromMessage, newDomain: arrival.newDomain })) return;
+    actionHandled = true;
+    el.blur();
+    const f = scanFields();
+    const kinds = [...new Set([kind, ...f.map((x) => x.kind)])];
+    const line = actionLine({ kinds, fromMessage: arrival.fromMessage, newDomain: arrival.newDomain });
+    // Show the card immediately (blocking input) while Nano finishes, then fill in the verdict.
+    const h = pause({ line, flags: [], source: 'on_device', pending: true });
+    const v = await startActionCheck(kinds, f.map((x) => labelFor(x.el)));
+    if (ok(v)) {
+      if (v.risk < settings.pause) { h.close(); paused = false; el.focus(); return; } // T4 decides (SPEC B6 flow 3): low risk, let her continue
+      h.update({ line: v.line, flags: v.red_flags, source: v.source, risk: v.risk, pending: false });
+    } else {
+      h.update({ pending: false, source: 'rules', flags: ['A page you reached this way is asking for sensitive details'] });
+    }
+    if ((await h.result) === 'continue') { paused = false; el.focus(); }
+  }, true);
+
+  // Risky downloads / remote-access tools: stop the click, ask first.
+  document.addEventListener('click', async (e) => {
+    const a = (e.target as Element | null)?.closest?.('a[href]') as HTMLAnchorElement | null;
+    if (!a) return;
+    if (ADAPTERS.some((ad) => ad.matches(location)) && a.closest('[data-kin-message], div.message-in, div.a3s')) void toBackground({ type: 'link-clicked', href: a.href });
+    if (!riskyLink(a.href, a.textContent ?? '') || a.dataset.askkinAllowed) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const h = pause({ line: actionLine({ kinds: ['remote_access_download'], fromMessage: arrival.fromMessage, newDomain: arrival.newDomain }), flags: ['Scammers use "support tools" to take control of your computer and bank account', 'Real companies never ask you to install software from a pop-up or message'], source: 'rules', risk: 90 });
+    if ((await h.result) === 'continue') { paused = false; a.dataset.askkinAllowed = '1'; a.click(); }
+  }, true);
+
+  // ---------------- 3. Message radar ----------------
+  const adapter = ADAPTERS.find((a) => a.matches(location));
+  if (adapter) {
+    const seen = new Set<string>();
+    let queue = Promise.resolve();
+    const scan = () => {
+      for (const m of adapter.find(document)) {
+        if (seen.has(m.id) || !m.text) continue;
+        seen.add(m.id);
+        if (!messageNeedsCheck(m.text, /^\+?\d[\d\s]{6,}$/.test(m.sender))) continue;
+        queue = queue.then(async () => {
+          const v = await toBackground<Reply<GuardVerdict & { badge: string }>>({ type: 'guard', op: 'message', text: m.text, sender: m.sender, channel: m.channel }).catch(() => undefined);
+          if (!ok(v) || v.risk < settings.badge) return;
+          addBadge(m.anchor, { badge: v.badge, red_flags: v.red_flags, source: v.source, link: m.link, onVerify: m.link ? () => verifyHere(m.link) : undefined });
+          void toBackground({ type: 'shield-event', kind: 'badge', scenario: v.scenario, risk: v.risk, line: v.badge, source: v.source });
+        });
+      }
+    };
+    scan();
+    let t: ReturnType<typeof setTimeout> | undefined;
+    new MutationObserver(() => { clearTimeout(t); t = setTimeout(scan, 400); }).observe(document.body, { childList: true, subtree: true });
+  }
+}

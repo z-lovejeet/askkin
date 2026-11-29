@@ -6,3 +6,5 @@ export * from './privacy/redact';
 export * from './config/defaults';
 export * from './guard/rules';
 export * from './vision/match';
+export * from './guard/verify';
+export * from './guard/scamShield';

@@ -88,3 +88,15 @@ export function basicTriage(text: string): { scam: boolean; risk: number; scenar
   const risk = Math.min(100, (hit ? 45 : 0) + (pressure ? 25 : 0) + (ask ? 20 : 0));
   return { scam: Boolean(hit) && (pressure || ask), risk, scenario: hit ? hit[0] : 'none', red_flags };
 }
+
+// ---------------- Pause card scenario line ----------------
+const ACTION_LINE: Record<SensitiveKind, string> = {
+  card: 'This page wants your card details.', otp: 'This page wants a one-time code (OTP).', upi: 'This page wants a UPI payment.',
+  bank_transfer: 'This page wants your bank account details.', gift_card: 'This page wants gift card codes.', crypto: 'This page wants a crypto payment.',
+  remote_access_download: 'This page wants you to install a remote-control app.', login: 'This page wants your password.', other: 'This page wants something sensitive.',
+};
+export function actionLine(a: { kinds: SensitiveKind[]; fromMessage: boolean; newDomain: boolean }): string {
+  const what = ACTION_LINE[a.kinds[0] ?? 'other'];
+  return `${what} ${a.fromMessage ? 'You arrived here from a message.' : a.newDomain ? 'This is a site you have not visited before.' : ''}`.trim();
+}
+

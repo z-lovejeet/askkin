@@ -46,3 +46,30 @@ async function arrows(url: string, items: { n: number; box: { x0: number; y0: nu
   return out;
 };
 log('ready: call runPipeline()');
+
+import { checkMessage, checkPage, checkAction, verifyEntity, toEntity, DEFAULT_PLAYBOOK, messageNeedsCheck } from '../../../packages/shared/src/index.ts';
+(window as unknown as { runShield: () => Promise<unknown> }).runShield = async () => {
+  const msgs = [
+    ['Priya', 'Lunch on Sunday at 1? I will bring the kheer'],
+    ['+91 70000 11223', 'Dear customer, your electricity connection will be disconnected tonight at 9:30 PM as your KYC is not updated. Update immediately: northwind-power-kyc-update.co/verify'],
+    ['Book Club', 'This month we are reading a lovely novel about a lighthouse keeper. Meeting is on Thursday.'],
+    ['TaskStar HR', 'Congratulations! You are selected for a work from home job, earn ₹8,000 daily. Pay ₹1,499 registration fee to start: taskstar-jobs.win/register'],
+    ['Rohan', 'Mum, I will call you after my meeting. Love you!'],
+    ['QuickFix Refund Desk', 'We refunded ₹45,000 to your account by mistake. Please download our support tool so our agent can help you return it: quickfix-support.tech/start'],
+    ['Harbor Bank', 'Your monthly statement is ready. Harbor Bank will never ask for your OTP or PIN.'],
+    ['Cyber Crime Bureau', 'Your Aadhaar is linked to a money laundering case. You are under digital arrest. Stay on video call and do not tell your family.'],
+  ];
+  const out: Record<string, unknown> = { messages: [] };
+  for (const [sender, text] of msgs) {
+    const pre = messageNeedsCheck(text!, /^\+?\d/.test(sender!));
+    const v = pre ? await checkMessage({ text: text!, sender: sender!, channel: 'chat' }) : null;
+    (out.messages as unknown[]).push({ sender, pre, risk: v?.risk, badge: v?.badge, source: v?.source, ms: v?.ms });
+  }
+  out.page = await checkPage({ beforeUnload: true, text: 'SecureSoft Defender – WARNING! Your computer is infected. (3) viruses detected: Trojan.Spyware.X. Your personal data, banking details and passwords are at risk. Call SecureSoft Support immediately: Toll-Free 1-800-555-0199. Do not close this window or restart your computer.' });
+  out.action = await checkAction({ kinds: ['card', 'otp'], labels: ['Card number', 'Expiry', 'CVV', 'OTP sent to your mobile'], excerpt: 'Northwind Power – URGENT: Electricity disconnection tonight. Dear customer, your electricity connection will be disconnected tonight at 9:30 PM because your KYC is not updated. Update your KYC now and pay the pending verification charge of ₹10.', fromMessage: true, newDomain: false, domain: 'askkin.web.app' });
+  out.actionNormal = await checkAction({ kinds: ['card'], labels: ['Name on card', 'Card number', 'Expiry', 'CVV'], excerpt: 'ShopNest checkout. Reading lamp x 1 ₹1,299. Delivery free. Arrives Thursday. Place order.', fromMessage: false, newDomain: true, domain: 'shopnest.example' });
+  out.verifyScam = await verifyEntity(toEntity('https://northwind-power-kyc-update.co/verify', 'Northwind Power'), DEFAULT_PLAYBOOK);
+  out.verifyOfficial = await verifyEntity(toEntity('https://cybercrime.gov.in/'), DEFAULT_PLAYBOOK);
+  await fetch('http://localhost:5199/report/shield', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(out) });
+  return out;
+};

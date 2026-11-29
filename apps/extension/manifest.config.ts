@@ -15,5 +15,8 @@ export default defineManifest({
   permissions: ['activeTab', 'tabs', 'scripting', 'storage', 'sidePanel', 'offscreen', 'alarms'],
   host_permissions: ['<all_urls>'],
   content_security_policy: { extension_pages: "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" },
-  web_accessible_resources: [],
+  content_scripts: [
+    { matches: ['http://*/*', 'https://*/*'], js: ['src/content/main-world.ts'], run_at: 'document_start', world: 'MAIN' },
+    { matches: ['http://*/*', 'https://*/*'], js: ['src/content/index.ts'], run_at: 'document_idle' },
+  ],
 });

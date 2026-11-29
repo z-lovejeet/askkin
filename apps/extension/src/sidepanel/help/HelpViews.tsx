@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { Check, CircleAlert, Cloud, ExternalLink, Loader2, ShieldAlert, ShieldCheck, Volume2, X } from 'lucide-react';
+import { Check, CircleAlert, Cloud, ExternalLink, Loader2, Search, ShieldAlert, ShieldCheck, Volume2, X } from 'lucide-react';
+import { toEntity, verifyEntity, type VerifyOutcome } from '@askkin/shared';
+import { kin } from '../../lib/kin';
 import { Button, Card, SourceBadge } from '../../ui/components';
 import type { HelpState, Sent, Src, StepView } from './useHelpFlow';
 import type { Shot } from '../../lib/capture';
@@ -62,6 +64,9 @@ const isMac = /Mac/i.test(navigator.platform);
 export function ScamCard({ state, onDone, onBadge }: { state: HelpState; onDone: () => void; onBadge: () => void }) {
   const t = state.triage!.data;
   const [closed, setClosed] = useState(false);
+  const [verify, setVerify] = useState<VerifyOutcome | 'loading' | null>(null);
+  const [showSent, setShowSent] = useState(false);
+  const runVerify = async () => { setVerify('loading'); setVerify(await verifyEntity(toEntity(state.shot?.pageUrl ?? ''), kin.rcValues().playbook)); };
   const closeTab = async () => { if (state.shot) await chrome.tabs.remove(state.shot.tabId).catch(() => {}); setClosed(true); };
   return (
     <section className="overflow-hidden rounded-3xl bg-white shadow-lift" role="alert" aria-live="assertive">
@@ -80,7 +85,19 @@ export function ScamCard({ state, onDone, onBadge }: { state: HelpState; onDone:
         <div className="mt-4 grid gap-2">
           {!closed && <Button variant="danger" onClick={closeTab}>Close this tab for me</Button>}
           <Button variant="secondary" onClick={onDone}>{closed ? 'Back to home' : 'I closed it'}</Button>
+          {!closed && state.shot?.pageUrl.startsWith('http') && <Button variant="quiet" onClick={runVerify} disabled={verify === 'loading'}><Search aria-hidden className="size-5" /> Verify this site</Button>}
         </div>
+        {verify === 'loading' && <p className="mt-3 rounded-2xl bg-mist p-3" aria-live="polite">Checking just this site's address…</p>}
+        {verify && verify !== 'loading' && (
+          <div aria-live="polite" className={`mt-3 rounded-2xl p-4 ${verify.verdict === 'official' ? 'bg-green-50' : verify.verdict === 'suspicious' ? 'bg-danger-red-50' : 'bg-amber-50'}`}>
+            <p className="font-semibold">{verify.verdict === 'official' ? '✅ Official' : verify.verdict === 'suspicious' ? '⚠ Looks suspicious' : '❔ Not confirmed'}: {verify.entity.value}</p>
+            <p className="mt-1">{verify.explanation}</p>
+            {verify.flags.length > 0 && <ul className="mt-2 list-disc pl-5 text-ink-600">{verify.flags.map((f) => <li key={f}>{f}</li>)}</ul>}
+            {verify.sources.length > 0 && <p className="mt-2 text-sm">{verify.sources.slice(0, 2).map((s) => <a key={s.url} href={s.url} target="_blank" rel="noreferrer" className="mr-3 text-kin-teal-700 underline">{s.title}</a>)}</p>}
+            <div className="mt-2"><SourceBadge source={verify.source} onClick={() => setShowSent(true)} /></div>
+            <WhatWasSent open={showSent} onClose={() => setShowSent(false)} source={verify.source} sent={verify.sent} />
+          </div>
+        )}
         <div className="mt-4 flex items-center justify-between">
           <SourceBadge source={state.triage!.source} onClick={onBadge} />
           <span className="text-sm text-ink-600">Risk {t.risk}/100</span>
