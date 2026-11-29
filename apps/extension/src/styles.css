@@ -1,21 +1,40 @@
+@import "@fontsource-variable/inter";
 @import "tailwindcss";
 
-/* AskKin design tokens (SPEC B5.1) — all WCAG AA on white */
+/* AskKin design tokens (SPEC B5.1), all WCAG AA on white.
+   Teal = on this device / primary. Indigo = cloud. Red = scam / Pause only. */
 @theme {
+  --color-kin-teal-900: #083B37;
   --color-kin-teal-700: #0F766E;
-  --color-kin-teal-50: #F0FDFA;
+  --color-kin-teal-600: #0D8A80;
+  --color-kin-teal-100: #CCEAE6;
+  --color-kin-teal-50: #EEF7F6;
   --color-kin-indigo-600: #4F46E5;
-  --color-kin-indigo-50: #EEF2FF;
+  --color-kin-indigo-50: #EEF0FF;
   --color-safe-green-700: #15803D;
   --color-caution-amber-700: #B45309;
   --color-danger-red-700: #B91C1C;
+  --color-danger-red-50: #FEF2F2;
   --color-ink-900: #0F172A;
   --color-ink-600: #475569;
-  --color-surface-50: #F8FAFC;
-  --font-sans: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans Devanagari", sans-serif;
+  --color-ink-400: #94A3B8;
+  --color-line: #E2E8F0;
+  --color-mist: #F4F7F7;
+  --font-sans: "Inter Variable", Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", "Noto Sans Devanagari", sans-serif;
+  --shadow-lift: 0 1px 2px rgb(15 23 42 / 0.06), 0 12px 32px -12px rgb(15 23 42 / 0.18);
+  --shadow-float: 0 2px 4px rgb(8 59 55 / 0.08), 0 30px 60px -20px rgb(8 59 55 / 0.35);
 }
 
-html { font-size: 18px; } /* parent UI base size */
-body { @apply bg-surface-50 text-ink-900 font-sans antialiased; }
-:focus-visible { outline: 3px solid var(--color-kin-indigo-600); outline-offset: 2px; }
-@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+html { font-size: 18px; } /* parent UI base size (SPEC B5.1) */
+body { @apply bg-mist text-ink-900 font-sans antialiased; font-feature-settings: "cv11", "ss01"; }
+h1, h2, h3 { letter-spacing: -0.02em; text-wrap: balance; }
+p { text-wrap: pretty; }
+:focus-visible { outline: 3px solid var(--color-kin-indigo-600); outline-offset: 3px; border-radius: 6px; }
+
+/* The one orchestrated motion: the Pause card's countdown ring. */
+@keyframes ring { from { stroke-dashoffset: 0; } to { stroke-dashoffset: 113; } }
+.countdown-ring { animation: ring 10s linear infinite; }
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  *, *::before, *::after { animation: none !important; transition: none !important; }
+}
