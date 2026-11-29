@@ -22,6 +22,9 @@ export const ScreenTriage = z.object({
   os_guess: z.enum(['windows', 'macos', 'chromeos', 'linux', 'unknown']),
   plain_summary: z.string().max(280),
   suggested_question: z.string().max(120),
+  /** Clickable labels exactly as written on screen (buttons, menu items). Never names or message text.
+   * These, not raw OCR, are what T5 may reference, so chat contents never reach the cloud. */
+  ui_labels: z.array(z.string().max(40)).max(12),
 });
 export type ScreenTriage = z.infer<typeof ScreenTriage>;
 

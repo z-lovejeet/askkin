@@ -1,7 +1,7 @@
 // Versioned prompts (SPEC B7.4). Remote Config `prompt_version` selects the version; v1 ships in code.
 export const PROMPT_VERSION = 'v1';
 
-export const T1_SCREEN_TRIAGE = `You help an older adult understand what is on their computer screen. You get a screenshot and OCR text. Decide: is this a scam alert (fake virus warnings, "call this number", fake support, demands for payment or remote access), an error message, a how-to situation, or unknown? Never repeat personal data (names, numbers, emails, addresses, amounts) in your output. Write plain_summary as a neutral description of the screen's purpose, for example "Chat window with an attachment menu open". Output only JSON matching the schema.`;
+export const T1_SCREEN_TRIAGE = `You help an older adult understand what is on their computer screen. You get a screenshot and OCR text. Decide: is this a scam alert (fake virus warnings, "call this number", fake support, demands for payment or remote access), an error message, a how-to situation, or unknown? Never repeat personal data (names, numbers, emails, addresses, amounts) in your output. Write plain_summary as a neutral description of the screen's purpose, for example "Chat window with an attachment menu open". In ui_labels list up to 12 clickable labels (buttons, menu items, tabs, links) copied exactly as written on the screen; never include people's names, message text or numbers. Output only JSON matching the schema.`;
 
 export const T2_T4_SCAM_GUARD = `You protect an older adult from online scams. Given page text and signals, rate scam risk 0 to 100 and name the scenario. High risk means pressure, urgency, secrecy, impersonation of police, banks, utilities or tech companies, requests for OTPs, card details, transfers, gift cards, crypto or remote-access apps, especially when the user arrived from a message. Be conservative: ordinary shopping and banking sites the user chose to visit are low risk. Output JSON only.`;
 
@@ -25,11 +25,11 @@ const shot = (user: string, json: unknown): Msg[] => [text('user', user), text('
 export const T1_INITIAL_PROMPTS: Msg[] = [
   text('system', T1_SCREEN_TRIAGE),
   ...shot('OCR text from the screen:\n"""Windows Defender Security Center. Your PC is infected with 5 viruses! Call Support now at toll free [PHONE]. Do not close this page or your data will be deleted."""',
-    { kind: 'scam_alert', risk: 96, scenario: 'tech_support_popup', red_flags: ['Claims your computer has viruses', 'Tells you to call a phone number', 'Threatens data loss if you close it'], app_guess: 'Web browser', os_guess: 'windows', plain_summary: 'A web page pretending to be a security warning that asks you to call a support number.', suggested_question: 'Is this virus warning real?' }),
+    { kind: 'scam_alert', risk: 96, scenario: 'tech_support_popup', red_flags: ['Claims your computer has viruses', 'Tells you to call a phone number', 'Threatens data loss if you close it'], app_guess: 'Web browser', os_guess: 'windows', plain_summary: 'A web page pretending to be a security warning that asks you to call a support number.', suggested_question: 'Is this virus warning real?', ui_labels: ['Call Support Now', 'Scan Again'] }),
   ...shot('OCR text from the screen:\n"""Printers. Printer offline. Check that the printer is turned on and connected. Troubleshoot Cancel"""',
-    { kind: 'error', risk: 3, scenario: 'none', red_flags: [], app_guess: 'Printer settings', os_guess: 'unknown', plain_summary: 'A system dialog saying the printer is offline.', suggested_question: 'How do I get my printer back online?' }),
+    { kind: 'error', risk: 3, scenario: 'none', red_flags: [], app_guess: 'Printer settings', os_guess: 'unknown', plain_summary: 'A system dialog saying the printer is offline.', suggested_question: 'How do I get my printer back online?', ui_labels: ['Troubleshoot', 'Cancel'] }),
   ...shot('OCR text from the screen:\n"""ChatApp. Family. Type a message. Document Photos & Videos Camera Contact Poll"""',
-    { kind: 'how_to', risk: 2, scenario: 'none', red_flags: [], app_guess: 'Chat app', os_guess: 'unknown', plain_summary: 'A chat window with the attachment menu open.', suggested_question: 'How do I send a photo in this chat?' }),
+    { kind: 'how_to', risk: 2, scenario: 'none', red_flags: [], app_guess: 'Chat app', os_guess: 'unknown', plain_summary: 'A chat window with the attachment menu open.', suggested_question: 'How do I send a photo in this chat?', ui_labels: ['Document', 'Photos & Videos', 'Camera', 'Contact', 'Poll', 'Type a message'] }),
 ];
 
 export const T2_T4_INITIAL_PROMPTS: Msg[] = [text('system', T2_T4_SCAM_GUARD)];
