@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, CircleAlert, Cloud, ExternalLink, Loader2, Search, ShieldAlert, ShieldCheck, Volume2, X } from 'lucide-react';
-import { toEntity, verifyEntity, type VerifyOutcome } from '@askkin/shared';
+import { localizeLines, toEntity, uiFor, verifyEntity, type VerifyOutcome } from '@askkin/shared';
+import { ReportHelper } from './ReportHelper';
 import { kin } from '../../lib/kin';
 import { Button, Card, SourceBadge } from '../../ui/components';
 import type { HelpState, Sent, Src, StepView } from './useHelpFlow';
@@ -61,8 +62,15 @@ export function WhatWasSent({ open, onClose, source, sent }: { open: boolean; on
 
 // ---------------- Scam card ----------------
 const isMac = /Mac/i.test(navigator.platform);
-export function ScamCard({ state, onDone, onBadge, onTell, tellLabel }: { state: HelpState; onDone: () => void; onBadge: () => void; onTell: () => void; tellLabel: string }) {
+export function ScamCard({ state, onDone, onBadge, onTell, tellLabel, lang }: { state: HelpState; onDone: () => void; onBadge: () => void; onTell: () => void; tellLabel: string; lang: Lang }) {
   const t = state.triage!.data;
+  const ui = uiFor(lang);
+  const baseFlags = (t.red_flags.length ? t.red_flags : ['It tries to scare you into acting fast']).slice(0, 3);
+  const [flags, setFlags] = useState(baseFlags);
+  const [tr, setTr] = useState<null | { source: Src; sent: Sent | null }>(null);
+  const [trOpen, setTrOpen] = useState(false);
+  const [report, setReport] = useState(false);
+  useEffect(() => { if (lang !== 'en') void localizeLines(baseFlags, lang).then((r) => { if (r.source !== 'rules') { setFlags(r.lines); setTr({ source: r.source, sent: r.sent }); } }); }, [lang]); // eslint-disable-line react-hooks/exhaustive-deps
   const [closed, setClosed] = useState(false);
   const [verify, setVerify] = useState<VerifyOutcome | 'loading' | null>(null);
   const [showSent, setShowSent] = useState(false);
@@ -72,19 +80,19 @@ export function ScamCard({ state, onDone, onBadge, onTell, tellLabel }: { state:
     <section className="overflow-hidden rounded-3xl bg-white shadow-lift" role="alert" aria-live="assertive">
       <div className="h-2 bg-danger-red-700" />
       <div className="p-5">
-        <p className="flex items-center gap-2 text-danger-red-700"><ShieldAlert aria-hidden className="size-6" /><span className="font-semibold">Scam warning</span></p>
-        <h2 className="mt-2 text-2xl font-bold leading-tight">This is a fake alert. You did nothing wrong.</h2>
+        <p className="flex items-center gap-2 text-danger-red-700"><ShieldAlert aria-hidden className="size-6" /><span className="font-semibold">{ui.scamWarning}</span></p>
+        <h2 className="mt-2 text-2xl font-bold leading-tight">{ui.fakeAlert}</h2>
         <ul className="mt-4 space-y-2">
-          {(t.red_flags.length ? t.red_flags : ['It tries to scare you into acting fast']).slice(0, 3).map((f) => (
+          {flags.map((f) => (
             <li key={f} className="flex gap-2.5 rounded-2xl bg-danger-red-50 px-3.5 py-2.5"><CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0 text-danger-red-700" />{f}</li>
           ))}
         </ul>
         <p className="mt-4 rounded-2xl border-2 border-ink-900 p-4 text-lg font-semibold">
-          {closed ? 'Done. That page is closed. Don’t call any number it showed.' : <>Close this tab: press <kbd className="rounded bg-mist px-1.5">{isMac ? 'Cmd' : 'Ctrl'}</kbd> + <kbd className="rounded bg-mist px-1.5">W</kbd>. Don’t call the number.</>}
+          {closed ? 'Done. That page is closed. Don’t call any number it showed.' : ui.closeTab(isMac ? 'Cmd' : 'Ctrl')}
         </p>
         <div className="mt-4 grid gap-2">
-          {!closed && <Button variant="danger" onClick={closeTab}>Close this tab for me</Button>}
-          <Button variant="secondary" onClick={onDone}>{closed ? 'Back to home' : 'I closed it'}</Button>
+          {!closed && <Button variant="danger" onClick={closeTab}>{ui.closeForMe}</Button>}
+          <Button variant="secondary" onClick={onDone}>{closed ? 'Back to home' : ui.iClosed}</Button>
           <Button variant="secondary" onClick={onTell}>{tellLabel}</Button>
           {!closed && state.shot?.pageUrl.startsWith('http') && <Button variant="quiet" onClick={runVerify} disabled={verify === 'loading'}><Search aria-hidden className="size-5" /> Verify this site</Button>}
         </div>
@@ -99,10 +107,14 @@ export function ScamCard({ state, onDone, onBadge, onTell, tellLabel }: { state:
             <WhatWasSent open={showSent} onClose={() => setShowSent(false)} source={verify.source} sent={verify.sent} />
           </div>
         )}
-        <div className="mt-4 flex items-center justify-between">
-          <SourceBadge source={state.triage!.source} onClick={onBadge} />
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+          <span className="flex flex-wrap gap-2"><SourceBadge source={state.triage!.source} onClick={onBadge} />
+            {tr && <button onClick={() => setTrOpen(true)} className="rounded-full bg-mist px-3 py-1 text-sm font-semibold text-ink-600">{ui.translated}: {tr.source === 'on_device' ? 'on this device' : 'cloud · redacted'}</button>}</span>
           <span className="text-sm text-ink-600">Risk {t.risk}/100</span>
         </div>
+        {tr && <WhatWasSent open={trOpen} onClose={() => setTrOpen(false)} source={tr.source} sent={tr.sent} />}
+        {!report ? <Button variant="quiet" className="mt-3 w-full" onClick={() => setReport(true)}>Report this scam</Button>
+          : <div className="mt-3"><ReportHelper scenario={t.scenario} flags={baseFlags} pageUrl={state.shot?.pageUrl ?? ''} defaultCountry={lang === 'hi' ? 'IN' : 'IN'} /></div>}
       </div>
     </section>
   );

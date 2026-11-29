@@ -8,3 +8,4 @@ export * from './guard/rules';
 export * from './vision/match';
 export * from './guard/verify';
 export * from './guard/scamShield';
+export * from './i18n/strings';

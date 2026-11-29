@@ -139,7 +139,7 @@ export function App() {
           </>
         )}
         {view === 'main' && ['capture', 'ocr', 'triage', 'steps'].includes(st.stage) && <ProgressView stage={st.stage} />}
-        {view === 'main' && st.stage === 'scam' && <ScamCard state={st} onDone={goHome} onBadge={() => setBadge('triage')} onTell={() => askFamily(scamDraft())} tellLabel={`Tell ${who}`} />}
+        {view === 'main' && st.stage === 'scam' && <ScamCard state={st} onDone={goHome} onBadge={() => setBadge('triage')} onTell={() => askFamily(scamDraft())} tellLabel={`Tell ${who}`} lang={lang} />}
         {view === 'main' && st.stage === 'help' && <StepsView state={st} lang={lang} onBadge={setBadge} onDone={goHome} onStuck={() => askFamily(helpDraft())} onAsk={flow.askAgain} stuckLabel={`Still stuck? Ask ${who}`} />}
         {view === 'connect' && <ConnectView onDone={() => { void getFamilyLink().then((l) => { setLink(l); setView(draft && l ? 'ask' : 'main'); }); }} />}
         {view === 'ask' && link && draft && <AskFamily link={link} draft={draft} onBack={goHome} />}

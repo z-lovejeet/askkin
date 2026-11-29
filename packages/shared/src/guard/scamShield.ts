@@ -90,3 +90,29 @@ export async function verifyEntity(entity: Entity, pb: Playbook): Promise<Verify
     };
   }
 }
+
+/** T7 localize: translate short, already-redacted safety text. On device for Nano's languages,
+ * cloud (redacted, asserted) for others such as Hindi. Returns the lines plus where it ran. */
+export async function localizeLines(lines: string[], lang: string): Promise<{ lines: string[]; source: GuardSource; sent: RunResult<unknown>['sent'] }> {
+  if (lang === 'en' || !lines.length) return { lines, source: 'on_device', sent: null };
+  // One short line per call: batching made Nano merge lines and add its own advice (Phase 5 check).
+  const out: string[] = [];
+  let source: GuardSource = 'on_device';
+  let sent: RunResult<unknown>['sent'] = null;
+  try {
+    for (const line of lines) {
+      const src = clip(line, 200);
+      const tags: string[] = src.match(/\[[A-Z]+[^\]]*\]/g) ?? [];
+      const r = await runTask('localize', `This is a warning that describes what a suspicious web page or message is doing (it is not an instruction to the reader). Translate it into ${LANG_NAMES[lang] ?? lang} for an older adult, keeping that meaning. Reply with only the translation, nothing more.${tags.length ? ' Keep the words in square brackets exactly as they are.' : ''} Output JSON {"text": "..."}.\n\nText: ${src}`, { language: lang });
+      const t = r.data.text.trim();
+      const newTags = (t.match(/\[[A-Z]+[^\]]*\]/g) ?? []).filter((x) => !tags.includes(x));
+      // Reject runaway additions (Nano sometimes appends advice like "call [PHONE]"): keep English instead.
+      out.push(t && !newTags.length && t.length <= src.length * 2.5 + 20 ? t : src);
+      source = r.source; sent = r.sent ?? sent;
+    }
+    return { lines: out, source, sent };
+  } catch {
+    return { lines, source: 'rules', sent: null }; // keep English if translation is unavailable
+  }
+}
+const LANG_NAMES: Record<string, string> = { hi: 'Hindi', es: 'Spanish', de: 'German', fr: 'French', ja: 'Japanese', en: 'English' };

@@ -73,3 +73,14 @@ import { checkMessage, checkPage, checkAction, verifyEntity, toEntity, DEFAULT_P
   await fetch('http://localhost:5199/report/shield', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(out) });
   return out;
 };
+
+import { localizeLines, T8_REPORT_DRAFT, T9_WEEKLY_DIGEST, runTask as rt } from '../../../packages/shared/src/index.ts';
+(window as unknown as { runShould: () => Promise<unknown> }).runShould = async () => {
+  const lines = ['This page wants your card details. You arrived here from a message.', 'Threatens to cut your electricity tonight'];
+  const out: Record<string, unknown> = {};
+  out.es = await localizeLines(lines, 'es');
+  out.hi = await localizeLines(lines, 'hi');
+  try { const r = await rt('report_draft', `${T8_REPORT_DRAFT('National Cyber Crime Reporting Portal (https://cybercrime.gov.in)')} Country: IN.\nFacts:\nScam type: kyc update\nDate: 2026-11-30\nWebsite shown: [LINK:northwind-power-kyc-update.co]\nWhat the page did: Threatened electricity disconnection; asked for card and OTP`, { allow: ['https://cybercrime.gov.in'] }); out.t8 = { source: r.source, portal: r.data.portal_name, helpline: r.data.helpline, body: r.data.body.slice(0, 200) }; } catch (e) { out.t8 = { error: String((e as Error).message) }; }
+  try { const r = await rt('weekly_digest', `${T9_WEEKLY_DIGEST}\nParent: Mum\nLast 7 days:\n- Help request (none): How do I send a photo? | A chat window with the attachment menu open.\n- Scam paused (kyc_update): Kin Guard paused a likely scam. This page wants your card details.\n- Help request (none): How do I get my printer online? | A dialog saying the printer is offline.`); out.t9 = { source: r.source, summary: r.data.summary, tips: r.data.tips }; } catch (e) { out.t9 = { error: String((e as Error).message) }; }
+  return out;
+};

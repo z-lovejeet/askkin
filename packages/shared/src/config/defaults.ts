@@ -58,7 +58,7 @@ export const RC_DEFAULTS = {
   popup_prefilter: 40,
   scam_playbook_json: JSON.stringify(DEFAULT_PLAYBOOK),
   supported_ondevice_languages: JSON.stringify(['en', 'es', 'ja', 'de', 'fr']),
-  features_json: JSON.stringify({ digest: false, telegram: false, ios: false, grounding: true }),
+  features_json: JSON.stringify({ digest: true, telegram: false, ios: false, grounding: true }),
 } as const;
 export type RcKey = keyof typeof RC_DEFAULTS;
 

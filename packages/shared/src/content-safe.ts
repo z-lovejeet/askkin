@@ -5,3 +5,4 @@ export * from './guard/verify';
 export { registrableDomain } from './privacy/redact';
 export type { GuardVerdict, VerifyOutcome, ActionInput } from './guard/scamShield';
 export type { PopupSignals, SensitiveKind } from './guard/rules';
+export * from './i18n/strings';

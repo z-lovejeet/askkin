@@ -3,7 +3,7 @@
 // API and Firebase hybrid inference both work in this context.
 import { getToken } from 'firebase/app-check';
 import { initKin } from '@askkin/shared/firebase';
-import { checkAction, checkMessage, checkPage, deviceAiStatus, verifyEntity } from '@askkin/shared';
+import { checkAction, checkMessage, checkPage, deviceAiStatus, localizeLines, verifyEntity } from '@askkin/shared';
 import { sendRequest } from '@askkin/shared/family';
 import { currentUser, getFamilyLink } from '../lib/family';
 import { getLang } from '../lib/settings';
@@ -47,6 +47,7 @@ async function handle(msg: ToOffscreen): Promise<unknown> {
     case 'message': return checkMessage(msg);
     case 'action': return checkAction(msg.input);
     case 'verify': return verifyEntity(msg.entity, kin.rcValues().playbook);
+    case 'localize': return localizeLines(msg.lines, msg.lang);
   }
 }
 

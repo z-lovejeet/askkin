@@ -51,7 +51,7 @@
     },
     "features_json": {
       "defaultValue": {
-        "value": "{\"digest\":false,\"telegram\":false,\"ios\":false,\"grounding\":true}"
+        "value": "{\"digest\":true,\"telegram\":false,\"ios\":false,\"grounding\":true}"
       },
       "valueType": "JSON",
       "description": "Feature flags (grounding, digest, telegram, ios)"

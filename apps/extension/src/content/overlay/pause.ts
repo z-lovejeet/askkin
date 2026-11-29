@@ -2,15 +2,15 @@
 // three questions, a 10-second countdown ring before "Continue anyway", and Call / Leave / Verify.
 // Built in a closed shadow root so pages (including scam pages that hijack the keyboard) can't
 // restyle or remove it. Keyboard accessible, focus-trapped, aria-live, reduced-motion aware.
-import type { VerifyOutcome } from '@askkin/shared/content';
+import { uiFor, type VerifyOutcome } from '@askkin/shared/content';
 
 export interface PauseOptions {
   line: string; flags: string[]; source: 'on_device' | 'in_cloud' | 'rules'; risk?: number; pending?: boolean;
-  trustedPhone?: string; trustedName?: string;
+  trustedPhone?: string; trustedName?: string; lang?: string;
   onVerify: () => Promise<VerifyOutcome | { error: string }>;
   onLeave: () => void;
 }
-export interface PauseHandle { update(v: { line?: string; flags?: string[]; source?: PauseOptions['source']; risk?: number; pending?: boolean }): void; close(): void; result: Promise<'continue' | 'leave'> }
+export interface PauseHandle { update(v: { line?: string; flags?: string[]; source?: PauseOptions['source']; risk?: number; pending?: boolean; translatedBy?: PauseOptions['source'] }): void; close(): void; result: Promise<'continue' | 'leave'> }
 
 const CSS = `
 :host { all: initial; }
@@ -43,7 +43,7 @@ button:focus-visible, a.btn:focus-visible, input:focus-visible { outline: 3px so
 .foot { display: flex; justify-content: space-between; align-items: center; margin-top: 14px; gap: 10px; flex-wrap: wrap; }
 .badge { display: inline-flex; gap: 6px; align-items: center; color: #fff; border-radius: 999px; padding: 4px 12px; font-size: 14px; font-weight: 650; }
 .b-on_device { background: #0F766E; } .b-in_cloud { background: #4F46E5; } .b-rules { background: #475569; }
-.small { font-size: 14px; color: #64748B; }
+.small { font-size: 14px; color: #475569; } .tbadge[hidden] { display: none; }
 .vres { margin-top: 12px; border-radius: 16px; padding: 14px; font-size: 16px; }
 .v-suspicious { background: #FEF2F2; } .v-official { background: #F0FDF4; } .v-unknown { background: #FFFBEB; }
 .vres a { color: #0F766E; }
@@ -58,26 +58,27 @@ let open: PauseHandle | null = null;
 
 export function showPause(o: PauseOptions): PauseHandle {
   if (open) { open.update(o); return open; }
+  const t = uiFor(o.lang ?? 'en');
   const host = document.createElement('askkin-pause');
   const root = host.attachShadow({ mode: 'closed' });
   const callHtml = o.trustedPhone
-    ? `<a class="btn call" href="tel:${esc(o.trustedPhone)}">📞 Call ${esc(o.trustedName || 'family')}</a>`
-    : `<a class="btn call" aria-disabled="true" title="Add a trusted phone number in Kin Guard settings">📞 Call family</a>`;
+    ? `<a class="btn call" href="tel:${esc(o.trustedPhone)}">📞 ${esc(t.call(o.trustedName || 'family'))}</a>`
+    : `<a class="btn call" aria-disabled="true" title="Add a trusted phone number in Kin Guard settings">📞 ${esc(t.callFamily)}</a>`;
   root.innerHTML = `<style>${CSS}</style>
   <div class="dim"><div class="card" role="alertdialog" aria-modal="true" aria-labelledby="t" aria-describedby="l">
     <div class="bar"></div><div class="body">
-      <div class="head"><div><h2 id="t">Pause. This could be a scam.</h2><p class="line" id="l" aria-live="polite"></p></div>
+      <div class="head"><div><h2 id="t">${esc(t.pauseTitle)}</h2><p class="line" id="l" aria-live="polite"></p></div>
         <div class="ring" aria-hidden="true"><svg viewBox="0 0 40 40"><circle cx="20" cy="20" r="17" fill="none" stroke="#FDE2E2" stroke-width="4"/><circle class="fg" cx="20" cy="20" r="17" fill="none" stroke="#B91C1C" stroke-width="4" stroke-linecap="round" stroke-dasharray="107" stroke-dashoffset="0"/></svg><span>10</span></div></div>
-      <div class="checking" hidden>Checking this page on your computer…</div>
+      <div class="checking" hidden>${esc(t.checking)}</div>
       <ul class="flags"></ul>
       <div class="qs" role="group" aria-label="Ask yourself">
-        <label><input type="checkbox"> Is someone on the phone telling you to do this?</label>
-        <label><input type="checkbox"> Were you told it's urgent or secret?</label>
-        <label><input type="checkbox"> Did a message ask you to pay or share a code?</label>
+        <label><input type="checkbox"> ${esc(t.q1)}</label>
+        <label><input type="checkbox"> ${esc(t.q2)}</label>
+        <label><input type="checkbox"> ${esc(t.q3)}</label>
       </div>
-      <div class="btns">${callHtml}<button class="leave">Leave this page</button><button class="verify">Verify this site</button><button class="cont" disabled>Continue anyway (wait 10 s)</button></div>
+      <div class="btns">${callHtml}<button class="leave">${esc(t.leave)}</button><button class="verify">${esc(t.verify)}</button><button class="cont" disabled>${esc(t.continueWait)}</button></div>
       <div class="vwrap" aria-live="polite"></div>
-      <div class="foot"><span class="badge"></span><span class="small">Kin Guard by AskKin · nothing on this page was sent anywhere</span></div>
+      <div class="foot"><span class="badge"></span><span class="tbadge" hidden></span><span class="small">${esc(t.footer)}</span></div>
     </div></div></div>`;
   document.documentElement.appendChild(host);
   const $ = <T extends Element>(s: string) => root.querySelector(s) as T;
@@ -87,6 +88,8 @@ export function showPause(o: PauseOptions): PauseHandle {
     if (v.flags) $('.flags').innerHTML = v.flags.slice(0, 3).map((f) => `<li>⚠ ${esc(f)}</li>`).join('');
     if (v.source) { const b = $<HTMLElement>('.badge'); b.className = `badge b-${v.source}`; b.textContent = BADGE[v.source]; }
     if (v.pending !== undefined) $<HTMLElement>('.checking').hidden = !v.pending;
+    const tv = v as { translatedBy?: PauseOptions['source'] };
+    if (tv.translatedBy) { const b = $<HTMLElement>('.tbadge'); b.hidden = false; b.className = `badge b-${tv.translatedBy}`; b.textContent = `${t.translated}: ${BADGE[tv.translatedBy]}`; }
   };
   render(o);
 
@@ -99,7 +102,7 @@ export function showPause(o: PauseOptions): PauseHandle {
   const fg = $<SVGCircleElement>('circle.fg'), num = $<HTMLElement>('.ring span'), cont = $<HTMLButtonElement>('.cont');
   const timer = setInterval(() => {
     left -= 1; num.textContent = String(Math.max(0, left)); fg.setAttribute('stroke-dashoffset', String(107 * (1 - left / 10)));
-    if (left <= 0) { clearInterval(timer); cont.disabled = false; cont.textContent = 'Continue anyway'; }
+    if (left <= 0) { clearInterval(timer); cont.disabled = false; cont.textContent = t.continueNow; }
   }, 1000);
 
   $('.leave').addEventListener('click', () => { close(); resolve('leave'); o.onLeave(); });

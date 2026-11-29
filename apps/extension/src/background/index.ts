@@ -65,11 +65,11 @@ async function arrival(tabId: number | undefined, url: string, referrer: string)
 // ---------- settings ----------
 async function settings(): Promise<ShieldSettings> {
   const st = await offscreen<OffscreenStatus>({ target: 'offscreen', type: 'status' }).catch(() => null);
-  const local = await chrome.storage.local.get(['askkin.trustedPhone', 'askkin.trustedName', 'askkin.shield']);
+  const local = await chrome.storage.local.get(['askkin.trustedPhone', 'askkin.trustedName', 'askkin.shield', 'askkin.lang']);
   return {
     pause: st?.thresholds.pause ?? 70, badge: st?.thresholds.badge ?? 55, popup: st?.thresholds.popup ?? 40,
     trustedPhone: (local['askkin.trustedPhone'] as string) ?? '', trustedName: (local['askkin.trustedName'] as string) ?? 'family',
-    enabled: local['askkin.shield'] !== false,
+    enabled: local['askkin.shield'] !== false, lang: (local['askkin.lang'] as string) ?? 'en',
   };
 }
 

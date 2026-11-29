@@ -41,8 +41,8 @@ const runtime = () => { if (!rt) throw new Error('configureAi() not called'); re
 
 // ---------- on-device availability ----------
 type Expected = { type: 'text' | 'image'; languages?: string[] };
-const textOnly = (lang = 'en'): { expectedInputs: Expected[]; expectedOutputs: Expected[] } =>
-  ({ expectedInputs: [{ type: 'text', languages: [lang] }], expectedOutputs: [{ type: 'text', languages: [lang] }] });
+const textOnly = (outLang = 'en', inLang = 'en'): { expectedInputs: Expected[]; expectedOutputs: Expected[] } =>
+  ({ expectedInputs: [{ type: 'text', languages: [inLang] }], expectedOutputs: [{ type: 'text', languages: [outLang] }] });
 const imageAndText = (): { expectedInputs: Expected[]; expectedOutputs: Expected[] } =>
   ({ expectedInputs: [{ type: 'image' }, { type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] });
 

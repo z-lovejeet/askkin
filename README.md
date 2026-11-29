@@ -33,9 +33,11 @@ One product, two surfaces:
   - **Moment-of-action guard:** when a page **reached from a chat/email link** (or a first-visit site) asks for a card, OTP, UPI, bank details or a "support tool" download, she's paused first. A 10-second countdown runs before "Continue anyway", with **Call Rohan**, **Leave this page** and **Verify this site**.
   - **Message radar:** the Kin Demo Inbox (plus best-effort WhatsApp Web and Gmail adapters) gets gentle warning pills on risky messages.
   - **Verify:** sends just one domain/number/brand to the cloud. Only an allowlist can say "official".
+- **In her language:** six languages. The Pause and scam cards are translated in code, and red flags are translated by Nano on device for es/de/fr/ja. Hindi goes through the cloud with redacted text and a visible badge, because Nano doesn't speak Hindi yet.
+- **Report helper:** drafts a factual complaint for cybercrime.gov.in / 1930 (IN), ReportFraud.ftc.gov (US) or Action Fraud (UK) from redacted facts only.
 - **Ask my child:** a preview of exactly what will be sent (redacted summary + steps tried), then a live thread. Rohan's reply appears in the side panel (~150 ms round trip).
 
-**Kin Family**: phone web app (PWA) for the adult child. Google sign-in, pair with the parent's QR code or 6-digit code, then a realtime inbox of help requests and scam alerts, quick replies, and notifications while the tab is open.
+**Kin Family**: phone web app (PWA) for the adult child. Google sign-in, pair with the parent's QR code or 6-digit code, then a realtime inbox of help requests and scam alerts, quick replies, notifications while the tab is open, and a **weekly digest** with teaching tips (cloud, from already-redacted records).
 
 Every AI result carries a source badge, **🛡 On this device** or **☁ Cloud · redacted**. Tapping it opens **"What was sent"** with the exact payload, or *"Nothing left this computer"*.
 

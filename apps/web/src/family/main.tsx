@@ -8,6 +8,8 @@ import { getToken } from 'firebase/app-check';
 import { ArrowLeft, Bell, BellOff, CheckCircle2, HandHeart, Loader2, LogOut, PauseCircle, Send, ShieldAlert, ShieldCheck } from 'lucide-react';
 import { initKin } from '@askkin/shared/firebase';
 import { joinFamily, sendMessage, setStatus, watchFamily, watchMessages, watchRequests, type FamilyDoc, type FamilyMessage, type FamilyRequest } from '@askkin/shared/family';
+import { runTask, T9_WEEKLY_DIGEST, type RunResult, type WeeklyDigest } from '@askkin/shared';
+import { Sparkles, Cloud } from 'lucide-react';
 import '../styles.css';
 
 // Reference each variable directly: `import.meta.env` as a whole would inline every VITE_ value.
@@ -152,6 +154,7 @@ function Home({ user, fid }: { user: User; fid: string }) {
         )}
         {notif.perm === 'granted' && <p className="mt-3 flex items-center gap-1.5 text-sm text-white/80"><Bell aria-hidden className="size-4" /> Alerts on while this page is open</p>}
       </section>
+      {reqs && reqs.length > 0 && <Digest reqs={reqs} parentName={parentName} />}
       <div className="grid grid-cols-2 gap-1 rounded-2xl bg-white p-1 shadow-sm" role="tablist">
         {(['help', 'alerts'] as const).map((t) => (
           <button key={t} role="tab" aria-selected={tab === t} onClick={() => setTab(t)} className={`min-h-11 rounded-xl font-semibold ${tab === t ? 'bg-ink-900 text-white' : 'text-ink-600'}`}>
@@ -184,6 +187,40 @@ function Home({ user, fid }: { user: User; fid: string }) {
         </ul>
       )}
     </div>
+  );
+}
+
+/** Weekly digest (SPEC B4 #14, T9): cloud-only (no Nano in mobile Chrome), input = the family's already-redacted docs. */
+function Digest({ reqs, parentName }: { reqs: FamilyRequest[]; parentName: string }) {
+  const [res, setRes] = useState<RunResult<WeeklyDigest> | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [showSent, setShowSent] = useState(false);
+  const week = reqs.filter((r) => (r.createdAt?.toMillis() ?? Date.now()) > Date.now() - 7 * 86_400_000);
+  const run = async () => {
+    setBusy(true); setErr(null);
+    const lines = week.slice(0, 30).map((r) => `- ${r.type === 'help' ? 'Help request' : r.type === 'pause_event' ? 'Scam paused' : r.type === 'message_flag' ? 'Scam message flagged' : 'Scam card'} (${r.scenario}): ${r.question ? r.question + ' | ' : ''}${r.redactedSummary}`).join('\n');
+    try { setRes(await runTask('weekly_digest', `${T9_WEEKLY_DIGEST}\nParent: ${parentName}\nLast 7 days:\n${lines}`)); }
+    catch (e) { setErr(String((e as Error).message).slice(0, 160)); }
+    setBusy(false);
+  };
+  return (
+    <section className="rounded-3xl bg-white p-5 shadow-sm">
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="flex items-center gap-2 font-semibold"><Sparkles aria-hidden className="size-5 text-kin-indigo-600" /> This week</h2>
+        {!res && <button onClick={run} disabled={busy || week.length === 0} className={`${btn} min-h-10 border border-line text-sm`}>{busy ? <Loader2 aria-hidden className="size-4 animate-spin" /> : null} Summarise {week.length} item{week.length === 1 ? '' : 's'}</button>}
+      </div>
+      {err && <p className="mt-2 text-sm text-danger-red-700" role="alert">Couldn't summarise right now: {err}</p>}
+      {res && (
+        <div className="mt-3 space-y-3" aria-live="polite">
+          <p>{res.data.summary}</p>
+          {res.data.topics.length > 0 && <p className="flex flex-wrap gap-1.5">{res.data.topics.map((t) => <span key={t} className="rounded-full bg-mist px-2.5 py-1 text-sm">{t}</span>)}</p>}
+          {res.data.tips.length > 0 && <div><p className="text-sm font-medium text-ink-600">Teaching tips</p><ul className="mt-1 list-disc space-y-0.5 pl-5 text-[15px]">{res.data.tips.map((t) => <li key={t}>{t}</li>)}</ul></div>}
+          <button onClick={() => setShowSent((v) => !v)} className="inline-flex items-center gap-1.5 rounded-full bg-kin-indigo-600 px-3 py-1 text-sm font-semibold text-white" aria-expanded={showSent}><Cloud aria-hidden className="size-4" /> Cloud · redacted</button>
+          {showSent && res.sent && <pre className="max-h-48 overflow-auto whitespace-pre-wrap rounded-2xl bg-kin-indigo-50 p-3 text-xs">{res.sent.text}</pre>}
+        </div>
+      )}
+    </section>
   );
 }
 

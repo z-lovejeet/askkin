@@ -11,7 +11,7 @@ export const T5_GUIDED_STEPS = (language: string) => `You are a patient tech hel
 
 export const T6_VERIFY = (type: string, value: string, claimedBrand: string) => `Check whether ${type} "${value}" is the official contact or website of "${claimedBrand || 'the brand it claims to be'}". Prefer official domains and government advisories. If you can't confirm, say unknown, never official. Give a short plain-language explanation (at most 3 sentences) and sources.`;
 
-export const T7_LOCALIZE = (language: string) => `Translate the text into ${language} for an older adult. Keep it short, warm and simple. Keep placeholders like [PHONE] unchanged. Output JSON {"text": "..."} only.`;
+export const T7_LOCALIZE = (language: string) => `Translate the text into ${language} for an older adult. Reply with only the translation. Keep any words in square brackets unchanged. Output JSON {"text": "..."} only.`;
 
 export const T8_REPORT_DRAFT = (portal: string) => `Write a factual, first-person complaint for ${portal}, with no invented facts and placeholders like [date] where unknown. Keep it under 1,000 characters. Output JSON only.`;
 

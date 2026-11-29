@@ -37,11 +37,19 @@ async function main() {
   const verifyHere = (target = location.href) => toBackground<Reply<VerifyOutcome>>({ type: 'guard', op: 'verify', entity: toEntity(target) });
   const leave = () => { if (history.length > 1) history.back(); else void toBackground({ type: 'close-tab' }); };
   let paused = false;
+  // T7: translate the dynamic Pause text (on device for es/de/fr/ja, cloud with redacted text for Hindi).
+  const translate = async (h: { update: (x: Record<string, unknown>) => void }, line: string, flags: string[]) => {
+    if (settings.lang === 'en') return;
+    const r = await toBackground<Reply<{ lines: string[]; source: GuardVerdict['source'] }>>({ type: 'guard', op: 'localize', lines: [line, ...flags], lang: settings.lang }).catch(() => undefined);
+    if (ok(r) && r.source !== 'rules') h.update({ line: r.lines[0], flags: r.lines.slice(1), translatedBy: r.source });
+  };
 
   const pause = (v: { line: string; flags: string[]; source: GuardVerdict['source']; risk?: number; pending?: boolean; scenario?: string }) => {
     paused = true;
     if (!v.pending) void toBackground({ type: 'shield-event', kind: 'pause', scenario: v.scenario ?? 'other', risk: v.risk ?? 0, line: v.line, source: v.source });
-    return showPause({ ...v, trustedPhone: settings.trustedPhone, trustedName: settings.trustedName, onVerify: () => verifyHere(), onLeave: leave });
+    const h = showPause({ ...v, lang: settings.lang, trustedPhone: settings.trustedPhone, trustedName: settings.trustedName, onVerify: () => verifyHere(), onLeave: leave });
+    if (!v.pending) void translate(h, v.line, v.flags);
+    return h;
   };
 
   // ---------------- 1. Pop-up guard ----------------
@@ -104,6 +112,7 @@ async function main() {
     if (ok(v)) {
       if (v.risk < settings.pause) { h.close(); paused = false; el.focus(); return; } // T4 decides (SPEC B6 flow 3): low risk, let her continue
       h.update({ line: v.line, flags: v.red_flags, source: v.source, risk: v.risk, pending: false });
+      void translate(h, v.line, v.red_flags);
       void toBackground({ type: 'shield-event', kind: 'pause', scenario: v.scenario, risk: v.risk, line: v.line, source: v.source });
     } else {
       h.update({ pending: false, source: 'rules', flags: ['A page you reached this way is asking for sensitive details'] });
