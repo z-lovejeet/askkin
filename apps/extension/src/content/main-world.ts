@@ -2,7 +2,14 @@
 // takeover tricks that an isolated content script cannot see: fullscreen requests, beforeunload traps,
 // repeated alerts, autoplaying audio. It only reports signals; it never reads form values.
 (() => {
-  const post = (signal: string) => window.postMessage({ __askkin: 'signal', signal }, '*');
+  // Also record on the <html> element: these tricks often run before the isolated content script loads,
+  // so a postMessage alone would be missed. The DOM is shared between worlds.
+  const post = (signal: string) => {
+    const el = document.documentElement;
+    const cur = new Set((el.dataset.askkinSig ?? '').split(',').filter(Boolean));
+    cur.add(signal); el.dataset.askkinSig = [...cur].join(',');
+    window.postMessage({ __askkin: 'signal', signal }, '*');
+  };
   const rfs = Element.prototype.requestFullscreen;
   if (rfs) Element.prototype.requestFullscreen = function (this: Element, ...a: Parameters<typeof rfs>) { post('fullscreen'); return rfs.apply(this, a); };
   const ael = EventTarget.prototype.addEventListener;

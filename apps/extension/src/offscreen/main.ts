@@ -25,7 +25,8 @@ void warm;
 
 async function handle(msg: ToOffscreen): Promise<unknown> {
   if (msg.type === 'status') {
-    const rc = await kin.refreshRc();
+    // Answer from cached Remote Config immediately; refresh in the background (content scripts wait on this).
+    const rc = kin.rcValues(); void kin.refreshRc();
     return { deviceAi: await deviceAiStatus(true), appCheck, thresholds: { pause: rc.pause_threshold, badge: rc.badge_threshold, popup: rc.popup_prefilter }, cloudModel: rc.cloud_model } satisfies OffscreenStatus;
   }
   if (msg.type === 'family-alert') {

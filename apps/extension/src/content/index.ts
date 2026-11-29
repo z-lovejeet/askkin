@@ -19,11 +19,15 @@ if (!(window as unknown as { __askkinGuard?: boolean }).__askkinGuard && window.
 
 type Reply<T> = T | { error: string };
 const ok = <T>(r: Reply<T> | undefined): r is T => !!r && !(r as { error?: string }).error;
+/** Deterministic pop-up score at which the Pause card shows immediately (scary text + phone/brand, or takeover + scary). */
+const POPUP_INSTANT = 60;
 
 async function main() {
-  const settings = await toBackground<ShieldSettings>({ type: 'settings' }).catch(() => null);
+  const DEFAULTS: ShieldSettings = { pause: 70, badge: 55, popup: 40, trustedPhone: '', trustedName: 'family', enabled: true, lang: 'en' };
+  const settings = await Promise.race([toBackground<ShieldSettings>({ type: 'settings' }).catch(() => DEFAULTS), new Promise<ShieldSettings>((r) => setTimeout(() => r(DEFAULTS), 400))]);
   if (!settings?.enabled) return;
-  const signals = { fullscreen: false, beforeUnload: false, manyAlerts: false, audioAutoplay: false };
+  const early = new Set((document.documentElement.dataset.askkinSig ?? '').split(','));
+  const signals = { fullscreen: early.has('fullscreen'), beforeUnload: early.has('beforeunload'), manyAlerts: early.has('alerts'), audioAutoplay: early.has('audio') };
   addEventListener('message', (e) => {
     if (e.source !== window || e.data?.__askkin !== 'signal') return;
     if (e.data.signal === 'fullscreen') signals.fullscreen = true;
@@ -33,7 +37,7 @@ async function main() {
   });
   document.addEventListener('fullscreenchange', () => { if (document.fullscreenElement) { signals.fullscreen = true; void popupCheck(); } });
 
-  const arrival = await toBackground<Arrival>({ type: 'arrival', url: location.href, referrer: document.referrer }).catch(() => ({ fromMessage: false, newDomain: false }));
+  const arrival = await Promise.race([toBackground<Arrival>({ type: 'arrival', url: location.href, referrer: document.referrer }).catch(() => ({ fromMessage: false, newDomain: false })), new Promise<Arrival>((r) => setTimeout(() => r({ fromMessage: false, newDomain: false }), 600))]);
   const verifyHere = (target = location.href) => toBackground<Reply<VerifyOutcome>>({ type: 'guard', op: 'verify', entity: toEntity(target) });
   const leave = () => { if (history.length > 1) history.back(); else void toBackground({ type: 'close-tab' }); };
   let paused = false;
@@ -53,20 +57,41 @@ async function main() {
   };
 
   // ---------------- 1. Pop-up guard ----------------
+  // Speed matters more than certainty here: with strong deterministic evidence (score ≥ 60) the Pause card
+  // appears INSTANTLY, then on-device T2 confirms and adds its reasons (D22). Medium scores wait for T2.
   let popupDone = false;
   async function popupCheck() {
     if (popupDone || paused) return;
     const text = document.body?.innerText ?? '';
-    const { score } = popupScore({ ...signals, firstSeenToday: arrival.newDomain, text });
+    const sig = { ...signals, firstSeenToday: arrival.newDomain, text };
+    const { score, reasons } = popupScore(sig);
     if (score < settings!.popup) return;
     popupDone = true;
-    const v = await toBackground<Reply<GuardVerdict>>({ type: 'guard', op: 'page', signals: { ...signals, firstSeenToday: arrival.newDomain, text: text.slice(0, 5000) } });
+    const ask = toBackground<Reply<GuardVerdict>>({ type: 'guard', op: 'page', signals: { ...sig, text: text.slice(0, 5000) } });
+    const line = 'This page is trying to scare you into calling or paying. Close it. You did nothing wrong.';
+    if (score >= POPUP_INSTANT) {
+      const h = pause({ line, flags: reasons, source: 'rules', risk: score, scenario: 'tech_support_popup', pending: true });
+      void toBackground({ type: 'shield-event', kind: 'pause', scenario: 'tech_support_popup', risk: score, line, source: 'rules' });
+      const v = await Promise.race([ask, new Promise<undefined>((r) => setTimeout(() => r(undefined), 8000))]);
+      if (ok(v)) {
+        if (v.risk < 40) { h.close(); paused = false; return; } // Nano is confident it's safe: get out of the way
+        h.update({ flags: v.red_flags.length ? v.red_flags : reasons, source: v.source, risk: Math.max(v.risk, score), pending: false });
+        void translate(h, line, v.red_flags.length ? v.red_flags : reasons);
+      } else {
+        h.update({ pending: false }); // keep the rules verdict; never leave her waiting
+        void translate(h, line, reasons);
+      }
+      await h.result;
+      return;
+    }
+    const v = await ask;
     if (ok(v) && v.risk >= settings!.pause) {
-      const h = pause({ line: v.line || 'This page is trying to scare you into calling or paying. Close it.', flags: v.red_flags, source: v.source, risk: v.risk, scenario: v.scenario });
+      const h = pause({ line, flags: v.red_flags, source: v.source, risk: v.risk, scenario: v.scenario });
       await h.result;
     }
   }
-  setTimeout(() => void popupCheck(), 1200);
+  void popupCheck();
+  setTimeout(() => void popupCheck(), 1500);
   setTimeout(() => void popupCheck(), 4000);
 
   // ---------------- 2. Moment-of-action guard ----------------

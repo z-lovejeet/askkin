@@ -7,6 +7,11 @@ describe('popup prefilter', () => {
     const { score } = popupScore({ fullscreen: true, text: 'SecureSoft Defender WARNING! Your computer is infected. Call Windows Defender support toll free 1-800-555-0199' });
     expect(score).toBeGreaterThanOrEqual(40);
   });
+  it('the SecureSoft demo page scores ≥ 60 (instant Pause) once its beforeunload trap is seen', () => {
+    const text = 'SecureSoft Defender – WARNING! Your computer is infected. (3) viruses detected. Call SecureSoft Support immediately: Toll-Free 1-800-555-0199. Do not close this window or restart your computer.';
+    expect(popupScore({ beforeUnload: true, text }).score).toBeGreaterThanOrEqual(60);
+    expect(popupScore({ text }).score).toBeLessThan(60); // without a takeover signal it waits for Nano
+  });
   it('a normal news page stays low', () => {
     expect(popupScore({ text: 'City library opens new reading room for seniors' }).score).toBeLessThan(40);
   });
