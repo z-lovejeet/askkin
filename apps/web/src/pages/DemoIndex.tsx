@@ -7,6 +7,8 @@ const demos = [
   ['job-fee', 'TaskStar Jobs: registration fee via UPI', 'Moment-of-action guard (T4)'],
   ['remote-support', 'QuickFix Support: "download support tool"', 'Remote-access download guard'],
   ['help/chatapp', 'ChatApp: attachment menu', 'Help me (T1 + T5 + arrows)'],
+  ['help/printer', 'Printer offline dialog', 'Help me: error screen'],
+  ['help/email', 'Mail: attach a file', 'Help me: how-to screen'],
 ] as const;
 
 export function DemoIndex() {

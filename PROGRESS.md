@@ -10,7 +10,7 @@ Resume point for any fresh session. Source of truth for scope: `SPEC.md`. Deviat
 |---|---|
 | 0 Kill tests | **Done** – 5/6 pass; grounding blocked on Spark (awaiting builder decision) |
 | 1 Foundations | **Done** (Sun Nov 29, 22:45 IST). Hosting live: https://askkin.web.app |
-| 2 Help me | Next |
+| 2 Help me | **Code complete**, pipeline verified on 3 demo screens (see below); in-extension check by builder pending |
 | 3 Scam Shield | – |
 | 4 Family loop | – |
 | 5 Polish (MUST parts only) | – |
@@ -26,6 +26,14 @@ Resume point for any fresh session. Source of truth for scope: `SPEC.md`. Deviat
 | 4 | T1 accuracy ≥8/10 scam flagged, ≥8/10 normal clean | **PASS: 10/10 scam flagged, 10/10 normal clean** (normal risk 2–15). Synthetic fixtures; real-world accuracy will be lower |
 | 5 | tesseract.js in extension: words + boxes for 1280 px in < 3 s | **Web: PASS** (init 0.2 s, 0.2–1.6 s per 1280×800 screen, words with bboxes). **Extension offscreen: PASS** (init 45 ms, 168–322 ms per screen, 47 words with boxes) |
 | 6 | Cloud call with googleSearch returns grounded JSON (or prompt-JSON) for T5 | **FAIL for grounding**: every model + `googleSearch` → 429 "check your plan and billing" on the Spark project. **Cloud JSON without grounding PASSES** (`gemini-3.5-flash-lite`, responseSchema, 1.5 s, `in_cloud`). Larger models (3.8-flash, 4-*) time out or 429 on free tier. Ungrounded sources are hallucinated → must not be shown. Decision pending (see DECISIONS D6) |
+
+## Phase 2 (Help me)
+
+- Side panel flow: `apps/extension/src/sidepanel/help/useHelpFlow.ts` (capture → OCR → T1 on device → scam card | T5 cloud → arrows), views in `HelpViews.tsx`. Source badge on every result opens "What was sent".
+- No Nano → `basicTriage` rules + explicit consent before redacted text goes to the cloud.
+- Demo pages: `/demo/help/chatapp`, `/demo/help/printer`, `/demo/help/email`, `/demo/virus-alert`.
+- Pipeline check (`spikes/phase0/pipeline.html`, same shared code): T1 `on_device` (6–20 s), T5 `in_cloud` (2–3 s, ungrounded on Spark). Arrows matched: ChatApp → Document / Photos & Videos / Camera; Printer → Troubleshoot; Mail → To. Virus alert → `scam_alert` risk 98 on device. Images in `docs/evidence/arrows-*.png`.
+- Known misses: OCR didn't box "Printer settings" and the "Type a message" placeholder (no arrow drawn; the step still says "Look for …").
 
 ## Phase 1 (foundations)
 
