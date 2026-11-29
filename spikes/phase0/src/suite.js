@@ -12,7 +12,7 @@ export async function envInfo() {
   const hasLM = typeof globalThis.LanguageModel !== 'undefined';
   const info = { hasLM, hasRealConfig, href: location.href };
   if (hasLM) {
-    info.availabilityDefault = await LanguageModel.availability();
+    info.availabilityDefault = await LanguageModel.availability({ expectedOutputs: [{ type: 'text', languages: ['en'] }] });
     info.availabilityImageText = await LanguageModel.availability({ expectedInputs: ON_DEVICE_CREATE.expectedInputs, expectedOutputs: ON_DEVICE_CREATE.expectedOutputs });
   }
   return info;
