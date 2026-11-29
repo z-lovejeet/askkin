@@ -9,7 +9,7 @@
   "scripts": {
     "dev:web": "pnpm --filter @askkin/web dev",
     "dev:ext": "pnpm --filter @askkin/extension dev",
-    "build": "pnpm -r --filter ./packages/** --filter ./apps/** build",
+    "build": "pnpm -r build",
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:rules": "firebase emulators:exec --only firestore --project demo-askkin \"vitest run --config vitest.rules.config.ts\"",
