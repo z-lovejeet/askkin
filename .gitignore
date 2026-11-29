@@ -35,3 +35,4 @@ spikes/**/results/*.json
 
 # spike generated assets
 spikes/phase0/public/
+firestore-debug.log

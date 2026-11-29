@@ -1,0 +1,25 @@
+{
+  "name": "askkin",
+  "private": true,
+  "version": "0.1.0",
+  "description": "AskKin: private, screen-free family tech help and moment-of-action scam shield, on Firebase AI Logic hybrid inference.",
+  "license": "Apache-2.0",
+  "type": "module",
+  "packageManager": "pnpm@10.34.4",
+  "scripts": {
+    "dev:web": "pnpm --filter @askkin/web dev",
+    "dev:ext": "pnpm --filter @askkin/extension dev",
+    "build": "pnpm -r --filter ./packages/** --filter ./apps/** build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "test:rules": "firebase emulators:exec --only firestore --project demo-askkin \"vitest run --config vitest.rules.config.ts\"",
+    "deploy:hosting": "pnpm --filter @askkin/web build && firebase deploy --only hosting --project askkin"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "6.0.0",
+    "@types/node": "24.10.1",
+    "firebase": "13.4.0",
+    "typescript": "5.9.3",
+    "vitest": "5.1.2"
+  }
+}

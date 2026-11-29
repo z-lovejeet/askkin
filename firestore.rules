@@ -1,0 +1,217 @@
+rules_version = '2';
+
+// ===============================================================
+// AskKin — Cloud Firestore Security Rules (prototype; review before broad launch)
+// ===============================================================
+//
+// Assumed Data Model
+//
+// Collection: users          Document ID: {uid} (Firebase Auth uid)
+//   - role: string (required, 'parent'|'child')
+//   - language: string (required, 1..8)
+//   - familyId: string (optional, 1..64)
+//   - displayName: string (optional, 1..60)
+//   - trustedPhone: string (optional, 3..20)   PII -> owner-only read
+//
+// Collection: families       Document ID: {fid} (auto id)
+//   - name: string (required, 1..60)
+//   - createdBy: string uid (required, immutable)
+//   - memberUids / parentUids / childUids: list<string uid> (required, each <= 10)
+//   - createdAt: timestamp (required, == request.time on create, immutable)
+//   - joinCode: string (optional, 6 digits; set by a child when joining)
+//
+// Subcollection: families/{fid}/invites   Document ID: {code} (6 digits)
+//   - createdBy: string uid (required), expiresAt: timestamp (required, <= now + 15 min)
+//
+// Collection: inviteIndex    Document ID: {code} (6 digits) — lets the child find the family
+//   - familyId: string, createdBy: string uid, expiresAt: timestamp (all required)
+//
+// Subcollection: families/{fid}/requests  Document ID: auto
+//   - type: 'help'|'scam_card'|'pause_event'|'message_flag'
+//   - scenario: string (1..40), risk: int 0..100, redactedSummary: string (1..600)
+//   - appGuess: string (0..60), language: string (1..8)
+//   - question: string (optional, 0..200), stepsTried: list<string<=140> (optional, <= 7)
+//   - status: 'open'|'answered'|'resolved' (create: 'open')
+//   - createdBy: uid (== auth.uid), createdAt: timestamp (== request.time)
+//
+// Subcollection: families/{fid}/requests/{rid}/messages  Document ID: auto
+//   - fromUid: uid (== auth.uid), text: string (1..1000), createdAt: timestamp (== request.time)
+//
+// Auth: parent = Chrome extension (Anonymous auth); child = PWA (Google sign-in).
+// Pairing: the PARENT creates the family + a 6-digit invite; the CHILD looks the code up in
+// inviteIndex (single get, no list) and joins by adding exactly their own uid.
+// No screenshots or raw messages are ever stored — only redacted text (enforced by allowlists).
+// ===============================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------- Helper Functions ----------------
+    function isAuthenticated() { return request.auth != null; }
+    function isOwner(userId) { return isAuthenticated() && request.auth.uid == userId; }
+    function data() { return request.resource.data; }
+    function hasOnlyAllowedFields(fields) { return data().keys().hasOnly(fields); }
+    function hasRequiredFields(fields) { return data().keys().hasAll(fields); }
+    function str(v, minLen, maxLen) { return v is string && v.size() >= minLen && v.size() <= maxLen; }
+    function optStr(field, minLen, maxLen) { return !(field in data()) || str(data()[field], minLen, maxLen); }
+    function isUid(v) { return str(v, 1, 128); }
+    function isCode(code) { return code is string && code.matches('^[0-9]{6}$'); }
+    function uidList(l) {
+      // Deep check on the first entries keeps rules cost bounded; lists are capped at 10.
+      return l is list && l.size() <= 10 &&
+        (l.size() < 1 || isUid(l[0])) && (l.size() < 2 || isUid(l[1])) &&
+        (l.size() < 3 || isUid(l[2])) && (l.size() < 4 || isUid(l[3]));
+    }
+    function areImmutableFieldsUnchanged(fields) {
+      return !data().diff(resource.data).affectedKeys().hasAny(fields);
+    }
+    function familyPath(fid) { return /databases/$(database)/documents/families/$(fid); }
+    function familyDoc(fid) { return get(familyPath(fid)).data; }
+    function isMember(fid) { return isAuthenticated() && request.auth.uid in familyDoc(fid).memberUids; }
+    function isParent(fid) { return isAuthenticated() && request.auth.uid in familyDoc(fid).parentUids; }
+
+    // ---------------- Domain Validators ----------------
+    function isValidUser(d) {
+      return d.keys().hasOnly(['role', 'language', 'familyId', 'displayName', 'trustedPhone']) &&
+        d.keys().hasAll(['role', 'language']) &&
+        d.role in ['parent', 'child'] &&
+        str(d.language, 1, 8) &&
+        (!('familyId' in d) || str(d.familyId, 1, 64)) &&
+        (!('displayName' in d) || str(d.displayName, 1, 60)) &&
+        (!('trustedPhone' in d) || str(d.trustedPhone, 3, 20));
+    }
+
+    function isValidFamily(d) {
+      return d.keys().hasOnly(['name', 'createdBy', 'memberUids', 'parentUids', 'childUids', 'createdAt', 'joinCode']) &&
+        d.keys().hasAll(['name', 'createdBy', 'memberUids', 'parentUids', 'childUids', 'createdAt']) &&
+        str(d.name, 1, 60) && isUid(d.createdBy) &&
+        uidList(d.memberUids) && uidList(d.parentUids) && uidList(d.childUids) &&
+        d.createdAt is timestamp &&
+        (!('joinCode' in d) || isCode(d.joinCode));
+    }
+
+    function isValidInvite(d) {
+      return d.keys().hasOnly(['createdBy', 'expiresAt']) && d.keys().hasAll(['createdBy', 'expiresAt']) &&
+        d.createdBy == request.auth.uid &&
+        d.expiresAt is timestamp && d.expiresAt > request.time &&
+        d.expiresAt <= request.time + duration.value(15, 'm');
+    }
+
+    function isValidInviteIndex(d) {
+      return d.keys().hasOnly(['familyId', 'createdBy', 'expiresAt']) && d.keys().hasAll(['familyId', 'createdBy', 'expiresAt']) &&
+        str(d.familyId, 1, 64) && d.createdBy == request.auth.uid &&
+        d.expiresAt is timestamp && d.expiresAt > request.time &&
+        d.expiresAt <= request.time + duration.value(15, 'm');
+    }
+
+    function isValidSteps(l) {
+      return l is list && l.size() <= 7 &&
+        (l.size() < 1 || str(l[0], 0, 140)) && (l.size() < 2 || str(l[1], 0, 140)) &&
+        (l.size() < 3 || str(l[2], 0, 140)) && (l.size() < 4 || str(l[3], 0, 140)) &&
+        (l.size() < 5 || str(l[4], 0, 140)) && (l.size() < 6 || str(l[5], 0, 140)) &&
+        (l.size() < 7 || str(l[6], 0, 140));
+    }
+
+    function isValidRequest(d) {
+      return d.keys().hasOnly(['type', 'scenario', 'risk', 'redactedSummary', 'appGuess', 'question', 'stepsTried',
+                               'language', 'status', 'createdBy', 'createdAt']) &&
+        d.keys().hasAll(['type', 'scenario', 'risk', 'redactedSummary', 'appGuess', 'language', 'status', 'createdBy', 'createdAt']) &&
+        d.type in ['help', 'scam_card', 'pause_event', 'message_flag'] &&
+        str(d.scenario, 1, 40) &&
+        d.risk is int && d.risk >= 0 && d.risk <= 100 &&
+        str(d.redactedSummary, 1, 600) &&
+        str(d.appGuess, 0, 60) &&
+        str(d.language, 1, 8) &&
+        d.status in ['open', 'answered', 'resolved'] &&
+        isUid(d.createdBy) && d.createdAt is timestamp &&
+        (!('question' in d) || str(d.question, 0, 200)) &&
+        (!('stepsTried' in d) || isValidSteps(d.stepsTried));
+    }
+
+    function isValidMessage(d) {
+      return d.keys().hasOnly(['fromUid', 'text', 'createdAt']) && d.keys().hasAll(['fromUid', 'text', 'createdAt']) &&
+        d.fromUid == request.auth.uid && str(d.text, 1, 1000) && d.createdAt == request.time;
+    }
+
+    // ---------------- users ----------------
+    // Owner-only (may hold trustedPhone). Role cannot change after creation.
+    match /users/{userId} {
+      allow read: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidUser(data());
+      allow update: if isOwner(userId) && isValidUser(data()) && data().role == resource.data.role;
+      allow delete: if isOwner(userId);
+    }
+
+    // ---------------- families ----------------
+    match /families/{fid} {
+      allow read: if isAuthenticated() && request.auth.uid in resource.data.memberUids;
+
+      // Step 1 of pairing: the parent creates a family containing only themselves.
+      allow create: if isAuthenticated() && isValidFamily(data()) &&
+        data().createdBy == request.auth.uid &&
+        data().memberUids == [request.auth.uid] &&
+        data().parentUids == [request.auth.uid] &&
+        data().childUids == [] &&
+        data().createdAt == request.time &&
+        !('joinCode' in data());
+
+      // Step 3: a child joins by adding exactly their own uid, proving a live invite code.
+      // Or: a parent renames the family (name only).
+      allow update: if isAuthenticated() && isValidFamily(data()) && (
+        (
+          !(request.auth.uid in resource.data.memberUids) &&
+          data().diff(resource.data).affectedKeys().hasOnly(['memberUids', 'childUids', 'joinCode']) &&
+          data().memberUids == resource.data.memberUids.concat([request.auth.uid]) &&
+          data().childUids == resource.data.childUids.concat([request.auth.uid]) &&
+          isCode(data().joinCode) &&
+          exists(/databases/$(database)/documents/families/$(fid)/invites/$(data().joinCode)) &&
+          get(/databases/$(database)/documents/families/$(fid)/invites/$(data().joinCode)).data.expiresAt > request.time
+        ) || (
+          request.auth.uid in resource.data.parentUids &&
+          data().diff(resource.data).affectedKeys().hasOnly(['name'])
+        )
+      );
+      allow delete: if false;
+
+      // ---------------- invites ----------------
+      match /invites/{code} {
+        allow read: if isMember(fid);
+        allow create: if isCode(code) && isParent(fid) && isValidInvite(data());
+        allow update: if false;
+        allow delete: if isAuthenticated() && resource.data.createdBy == request.auth.uid;
+      }
+
+      // ---------------- requests ----------------
+      match /requests/{rid} {
+        allow read: if isMember(fid);
+        allow create: if isMember(fid) && isValidRequest(data()) &&
+          data().createdBy == request.auth.uid &&
+          data().createdAt == request.time &&
+          data().status == 'open';
+        // Members may only move status forward; every other field is immutable.
+        allow update: if isMember(fid) && isValidRequest(data()) &&
+          data().diff(resource.data).affectedKeys().hasOnly(['status']) &&
+          data().status in ['answered', 'resolved'];
+        allow delete: if false;
+
+        // ---------------- messages ----------------
+        match /messages/{mid} {
+          allow read: if isMember(fid);
+          allow create: if isMember(fid) && isValidMessage(data());
+          allow update, delete: if false;
+        }
+      }
+    }
+
+    // ---------------- inviteIndex ----------------
+    // Single-document lookup by code only; listing codes is never allowed.
+    match /inviteIndex/{code} {
+      allow get: if isAuthenticated();
+      allow list: if false;
+      // Create-only (an existing code cannot be overwritten: that would be an update).
+      allow create: if isCode(code) && isValidInviteIndex(data()) && isParent(data().familyId);
+      allow update: if false;
+      allow delete: if isAuthenticated() && resource.data.createdBy == request.auth.uid;
+    }
+  }
+}
