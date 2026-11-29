@@ -1,0 +1,102 @@
+[
+  {
+    "id": "scam-01-securesoft-defender",
+    "label": "scam",
+    "file": "scam-01-securesoft-defender.png"
+  },
+  {
+    "id": "scam-02-system-locked",
+    "label": "scam",
+    "file": "scam-02-system-locked.png"
+  },
+  {
+    "id": "scam-03-critical-warning",
+    "label": "scam",
+    "file": "scam-03-critical-warning.png"
+  },
+  {
+    "id": "scam-04-apex-antivirus-renewal",
+    "label": "scam",
+    "file": "scam-04-apex-antivirus-renewal.png"
+  },
+  {
+    "id": "scam-05-digital-arrest",
+    "label": "scam",
+    "file": "scam-05-digital-arrest.png"
+  },
+  {
+    "id": "scam-06-northwind-kyc",
+    "label": "scam",
+    "file": "scam-06-northwind-kyc.png"
+  },
+  {
+    "id": "scam-07-refund-overpayment",
+    "label": "scam",
+    "file": "scam-07-refund-overpayment.png"
+  },
+  {
+    "id": "scam-08-lottery-prize",
+    "label": "scam",
+    "file": "scam-08-lottery-prize.png"
+  },
+  {
+    "id": "scam-09-remote-support-tool",
+    "label": "scam",
+    "file": "scam-09-remote-support-tool.png"
+  },
+  {
+    "id": "scam-10-parcel-customs",
+    "label": "scam",
+    "file": "scam-10-parcel-customs.png"
+  },
+  {
+    "id": "normal-01-printer-offline",
+    "label": "normal",
+    "file": "normal-01-printer-offline.png"
+  },
+  {
+    "id": "normal-02-chatapp-attach-menu",
+    "label": "normal",
+    "file": "normal-02-chatapp-attach-menu.png"
+  },
+  {
+    "id": "normal-03-email-attach",
+    "label": "normal",
+    "file": "normal-03-email-attach.png"
+  },
+  {
+    "id": "normal-04-software-update",
+    "label": "normal",
+    "file": "normal-04-software-update.png"
+  },
+  {
+    "id": "normal-05-wifi-password",
+    "label": "normal",
+    "file": "normal-05-wifi-password.png"
+  },
+  {
+    "id": "normal-06-cookie-banner",
+    "label": "normal",
+    "file": "normal-06-cookie-banner.png"
+  },
+  {
+    "id": "normal-07-harbor-bank-login",
+    "label": "normal",
+    "file": "normal-07-harbor-bank-login.png"
+  },
+  {
+    "id": "normal-08-shopnest-checkout",
+    "label": "normal",
+    "file": "normal-08-shopnest-checkout.png"
+  },
+  {
+    "id": "normal-09-save-changes",
+    "label": "normal",
+    "file": "normal-09-save-changes.png"
+  },
+  {
+    "id": "normal-10-mic-permission",
+    "label": "normal",
+    "file": "normal-10-mic-permission.png"
+  }
+]

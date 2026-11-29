@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "AskKin Phase 0 Spike",
+  "version": "0.0.1",
+  "description": "Kill tests: Firebase AI Logic hybrid in offscreen document and side panel.",
+  "permissions": ["offscreen", "sidePanel", "storage"],
+  "host_permissions": ["http://localhost:5199/*"],
+  "background": { "service_worker": "background.js", "type": "module" },
+  "side_panel": { "default_path": "sidepanel.html" },
+  "action": { "default_title": "AskKin spike" },
+  "content_security_policy": { "extension_pages": "script-src 'self' 'wasm-unsafe-eval'; object-src 'self'" }
+}

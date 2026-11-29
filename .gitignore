@@ -1,0 +1,37 @@
+# deps / builds
+node_modules/
+dist/
+dist-*/
+build/
+coverage/
+test-results/
+playwright-report/
+.vite/
+*.tsbuildinfo
+
+# env & secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+service-account*.json
+
+# firebase
+.firebase/
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.runtimeconfig.json
+
+# os / editor
+.DS_Store
+.idea/
+.vscode/*
+!.vscode/extensions.json
+
+# local scratch
+spikes/**/results/*.json
+
+# spike generated assets
+spikes/phase0/public/

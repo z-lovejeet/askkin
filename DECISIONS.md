@@ -1,0 +1,35 @@
+# DECISIONS.md
+
+Every deviation from `SPEC.md`, and every API fact verified against the official docs or the SDK source. Newest at the bottom of each section.
+
+## Verified SDK facts (firebase JS SDK 13.4.0, `@firebase/ai`)
+
+Sources: https://firebase.google.com/docs/ai-logic/hybrid/web/get-started, `/configuration-options`, `/generate-structured-output`, and `node_modules/@firebase/ai/dist/ai-public.d.ts` + `dist/esm/index.esm.js`.
+
+| Spec says | Reality (docs + SDK source) | What we do |
+|---|---|---|
+| `InferenceMode.PREFER_ON_DEVICE` etc. | Correct. Values are lowercase strings: `prefer_on_device`, `only_on_device`, `prefer_in_cloud`, `only_in_cloud` | Import the `InferenceMode` const, never hard-code strings |
+| `response.inferenceSource` is `ON_DEVICE` / `IN_CLOUD` | Property path correct (`result.response.inferenceSource`), but the **values are `"on_device"` / `"in_cloud"`** (`InferenceSource` const) | Compare against `InferenceSource.ON_DEVICE` / `.IN_CLOUD` |
+| `onDeviceParams.createOptions` + `promptOptions.responseConstraint` | Correct: `OnDeviceParams { createOptions?: LanguageModelCreateOptions; promptOptions?: { responseConstraint?: object } }` | As spec |
+| `initializeDeviceModel(progress => …)` | It is an **instance method**: `model.initializeDeviceModel(onDownloadProgress?: (0..1) => void): Promise<void>`. Must be called on/after a user gesture or it errors when a download is needed | Onboarding button calls it on the T1 model |
+| `tools: [{ googleSearch: {} }]` at the top level of a hybrid model | When `mode` is set, top-level keys other than `mode`/`onDeviceParams`/`inCloudParams` are **ignored with a warning**. `inCloudParams` is a full `ModelParams` | Put `tools`, `generationConfig`, `systemInstruction` **inside `inCloudParams`** |
+| Default cloud model `gemini-3.5-flash-lite` | Correct (`DEFAULT_HYBRID_IN_CLOUD_MODEL`, SDK ≥ 13.0.0). Stable on the models page | Default stays; Remote Config `cloud_model` can override |
+| On-device image input | Only `image/png` and `image/jpeg` inline data (`SUPPORTED_MIME_TYPES`); the SDK converts base64 → `ImageBitmap` | Send PNG/JPEG only |
+| Chrome requirement | Docs: Chrome Desktop 139+; may need `chrome://flags/#prompt-api-for-gemini-nano-multimodal-input` for image input | Builder runs Chrome 158 (see Phase 0 results) |
+
+### SDK quirk that matters for privacy (important)
+
+In `getGenerativeModel`, the SDK only builds a `ChromeAdapter` if `globalThis.LanguageModel` exists. **If it doesn't, `generateContent` goes straight to the cloud, even with `mode: ONLY_ON_DEVICE`** (`callCloudOrDevice` → `if (!chromeAdapter) return inCloudCall()`). So `ONLY_ON_DEVICE` alone is not a privacy guarantee in browsers without the Prompt API.
+
+**Decision:** every private task (T1–T4) runs a pre-flight `assertOnDeviceReady()` (API present and `availability() === 'available'`) before calling the model. It also asserts `inferenceSource === InferenceSource.ON_DEVICE` afterwards. If the pre-flight fails, the task uses the deterministic rules (A9 rule 2) and never calls the model.
+
+### App Check in extension contexts
+
+`initializeAppCheck` always calls `provider.initialize()`. For the reCAPTCHA providers, that injects a remote script, which MV3's extension CSP blocks. **Decision:** extension pages use `CustomProvider` (its `initialize()` does nothing) and set `self.FIREBASE_APPCHECK_DEBUG_TOKEN` from the gitignored `.env` at build time. In debug mode, the SDK exchanges the registered debug token instead of calling the provider. The hosted web app uses the reCAPTCHA provider.
+
+## Deviations from SPEC.md
+
+| # | Spec | Change | Why |
+|---|---|---|---|
+| D1 | T1 few-shots in `initialPrompts` | Few-shots are **text-only** (OCR excerpt → JSON). The real screenshot is sent only in the user turn | Three extra images would use a large share of the 9,216-token on-device budget and slow every new session |
+| D2 | tesseract.js v5 | **tesseract.js 7.0.0** with bundled `eng` LSTM `4.0.0_best_int` traineddata | Current stable; same API for words and boxes (`recognize(img, {}, { blocks: true })`) |
