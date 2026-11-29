@@ -3,7 +3,7 @@
   "name": "AskKin Phase 0 Spike",
   "version": "0.0.1",
   "description": "Kill tests: Firebase AI Logic hybrid in offscreen document and side panel.",
-  "permissions": ["offscreen", "sidePanel", "storage"],
+  "permissions": ["offscreen", "sidePanel", "storage", "alarms"],
   "host_permissions": ["http://localhost:5199/*"],
   "background": { "service_worker": "background.js", "type": "module" },
   "side_panel": { "default_path": "sidepanel.html" },

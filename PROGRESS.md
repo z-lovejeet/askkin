@@ -20,11 +20,11 @@ Resume point for any fresh session. Source of truth for scope: `SPEC.md`. Deviat
 
 | # | Test | Result |
 |---|---|---|
-| 1 | `LanguageModel.availability()` on builder's Mac | `downloadable` → download triggered (in progress) |
-| 2 | Hybrid ONLY_ON_DEVICE + image + JSON, web page and extension offscreen/side panel | pending |
+| 1 | `LanguageModel.availability()` on builder's Mac | **PASS**: was `downloadable`; download triggered by a click, now `available` (text and image+text). Hindi: `unavailable` (confirms cloud routing for hi) |
+| 2 | Hybrid ONLY_ON_DEVICE + image + JSON, web page and extension offscreen/side panel | **Web: PASS** (`inferenceSource: on_device`, valid JSON). Extension: pending (needs unpacked load) |
 | 3 | App Check debug token accepted from extension context | pending (needs Firebase project) |
-| 4 | T1 accuracy ≥8/10 scam flagged, ≥8/10 normal clean | pending |
-| 5 | tesseract.js in extension: words + boxes for 1280 px in < 3 s | pending |
+| 4 | T1 accuracy ≥8/10 scam flagged, ≥8/10 normal clean | **PASS: 10/10 scam flagged, 10/10 normal clean** (normal risk 2–15). Synthetic fixtures; real-world accuracy will be lower |
+| 5 | tesseract.js in extension: words + boxes for 1280 px in < 3 s | **Web: PASS** (init 0.2 s, 0.2–1.6 s per 1280×800 screen, words with bboxes). Extension: pending |
 | 6 | Cloud call with googleSearch returns grounded JSON (or prompt-JSON) for T5 | pending (needs Firebase project) |
 
 ## How to run the Phase 0 harness
@@ -45,4 +45,5 @@ Fixtures: `node tests/fixtures/screens-src/gen.mjs` re-renders the 20 PNGs into 
 
 ## Known issues
 
-- none yet
+- T1 on-device latency is 5–8 s per call (see DECISIONS D5).
+- Fixture set is synthetic and clean; expect lower accuracy on real-world pop-ups.

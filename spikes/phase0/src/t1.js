@@ -12,11 +12,11 @@ export const ScreenTriageJsonSchema = {
     kind: { type: 'string', enum: ['scam_alert', 'error', 'how_to', 'unknown'] },
     risk: { type: 'integer', minimum: 0, maximum: 100 },
     scenario: { type: 'string', enum: SCENARIOS },
-    red_flags: { type: 'array', items: { type: 'string' }, maxItems: 4 },
-    app_guess: { type: 'string' },
+    red_flags: { type: 'array', items: { type: 'string', maxLength: 80 }, maxItems: 4 },
+    app_guess: { type: 'string', maxLength: 40 },
     os_guess: { type: 'string', enum: ['windows', 'macos', 'chromeos', 'linux', 'unknown'] },
-    plain_summary: { type: 'string' },
-    suggested_question: { type: 'string' },
+    plain_summary: { type: 'string', maxLength: 280 },
+    suggested_question: { type: 'string', maxLength: 120 },
   },
   required: ['kind', 'risk', 'scenario', 'red_flags', 'app_guess', 'os_guess', 'plain_summary', 'suggested_question'],
 };
@@ -45,10 +45,16 @@ export const ON_DEVICE_CREATE = {
   initialPrompts: TRIAGE_FEWSHOT,
 };
 
+// The SDK keeps a reference (not a copy) to onDeviceParams and passes promptOptions straight to
+// session.prompt(), so we can set a fresh AbortSignal per call. Calls on one model must be serialized:
+// ChromeAdapter.createSession() destroys the previous session, which would kill a concurrent prompt.
+const triagePromptOptions = { responseConstraint: ScreenTriageJsonSchema };
 export const triageModel = getGenerativeModel(ai, {
   mode: InferenceMode.ONLY_ON_DEVICE,
-  onDeviceParams: { createOptions: ON_DEVICE_CREATE, promptOptions: { responseConstraint: ScreenTriageJsonSchema } },
+  onDeviceParams: { createOptions: ON_DEVICE_CREATE, promptOptions: triagePromptOptions },
 });
+let queue = Promise.resolve();
+const serialize = (fn) => { const run = queue.then(fn, fn); queue = run.catch(() => {}); return run; };
 
 /** SDK quirk (firebase@13.4.0): if globalThis.LanguageModel is missing, getGenerativeModel builds NO
  * ChromeAdapter and generateContent goes to the CLOUD even in ONLY_ON_DEVICE mode. Guard before every call. */
@@ -67,8 +73,10 @@ export async function blobToBase64(blob) {
   return btoa(s);
 }
 
-export async function runT1({ pngBase64, ocrText }) {
+export const runT1 = (args) => serialize(() => runT1Inner(args));
+async function runT1Inner({ pngBase64, ocrText, timeoutMs = 30000 }) {
   await assertOnDeviceReady();
+  triagePromptOptions.signal = AbortSignal.timeout(timeoutMs);
   const t0 = performance.now();
   const res = await triageModel.generateContent([
     { inlineData: { mimeType: 'image/png', data: pngBase64 } },
